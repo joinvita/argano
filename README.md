@@ -34,7 +34,7 @@ is controlled from its own touch screen or a phone. *Argano* is Italian for winc
 1. **Read the warnings.** [SAFETY.md](SAFETY.md) and [v0/KNOWN_ISSUES.md](v0/KNOWN_ISSUES.md).
 2. **Buy the electronics only.** Confirm that the servo kit is the RS485 version, 220 V, without brake.
 3. **Test on a table.** Flash the [firmware](v0/firmware/) and do stage 0 of [commissioning](v0/COMMISSIONING.md). In this stage the firmware asks the motor for no torque.
-4. **Measure the real motor and gearbox.** Compare them with the model before you pay for metal: the motor's length is still an assumption.
+4. **Measure the real motor and gearbox.** Compare them with the model before you pay for metal: they follow the maker's drawings, but nobody has measured the parts.
 5. **Order the metal and print the covers.** [v0/made-parts/](v0/made-parts/) and [v0/printed-parts/](v0/printed-parts/).
 6. **Assemble and wire it.** [v0/BUILD.md](v0/BUILD.md) and [v0/WIRING.md](v0/WIRING.md).
 7. **Raise the weight in stages.** 5, 20, 45, then 100 kg, with the checks at each stage.

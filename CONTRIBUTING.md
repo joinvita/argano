@@ -2,7 +2,7 @@
 
 Argano needs the things that only a real build can show. The most useful contributions now are:
 
-- **Measurements** of the real motor and gearbox, above all the motor's length.
+- **Measurements** of the real motor and gearbox, to compare with the maker's drawings.
 - **Prices and quotes**, above all for the machined parts.
 - **Reviews** by a mechanical or electrical engineer. Say what you checked and how.
 - **Results from stage 0** on a table, with the drive's firmware version.

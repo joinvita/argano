@@ -1,6 +1,6 @@
 Group,Part,Qty,EUR,Price basis,Notes
 Drive,StepperOnline A6-RS1000H2A1-M17 kit (1 kW; motor + drive + cables),1,165,StepperOnline UK 116.25 GBP; converted with room for VAT and delivery,Needs 200-240 V single phase. Kit WITHOUT brake
-Drive,Gearbox StepperOnline AEP90-G5-D19 (5:1; 90 mm; 19 mm input),1,115,98 USD on the maker's page; converted with room for VAT and delivery,Max permissible torque 75 Nm; radial load 2985 N. Check pilot and bolt circle on its drawing
+Drive,Gearbox StepperOnline AEP90-G5-D19 (5:1; 90 mm; 19 mm input),1,115,98 USD on the maker's page; converted with room for VAT and delivery,Max permissible torque 75 Nm; radial load 2985 N. Drawing A3416
 Drive,External brake resistor 40 ohm 300 W with thermal switch,1,30,estimate,Needed above 45 kg. See WIRING.md
 Control,ESP32-S3-DevKitC-1 (or copy),1,10,estimate,
 Control,RS485 module for 3.3 V with automatic direction,1,6,estimate,

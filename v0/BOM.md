@@ -8,7 +8,7 @@ list as a table for a spreadsheet: [bom.csv](bom.csv).
 | Part | Qty | € | Price from | Notes |
 |---|---:|---:|---|---|
 | StepperOnline A6-RS1000H2A1-M17 kit (1 kW; motor + drive + cables) | 1 | 165 | StepperOnline UK 116.25 GBP; converted with room for VAT and delivery | Needs 200-240 V single phase. Kit WITHOUT brake |
-| Gearbox StepperOnline AEP90-G5-D19 (5:1; 90 mm; 19 mm input) | 1 | 115 | 98 USD on the maker's page; converted with room for VAT and delivery | Max permissible torque 75 Nm; radial load 2985 N. Check pilot and bolt circle on its drawing |
+| Gearbox StepperOnline AEP90-G5-D19 (5:1; 90 mm; 19 mm input) | 1 | 115 | 98 USD on the maker's page; converted with room for VAT and delivery | Max permissible torque 75 Nm; radial load 2985 N. Drawing A3416 |
 | External brake resistor 40 ohm 300 W with thermal switch | 1 | 30 | estimate | Needed above 45 kg. See [WIRING.md](WIRING.md) |
 
 ## Control: about €63

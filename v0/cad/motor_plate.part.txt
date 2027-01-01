@@ -3,14 +3,14 @@ part "Motor plate" {
   material "6061-T6"
   color "#b9bec4"
   made by machine
-  // rough: the pilot and bolt circle are usual for a 90 mm gearbox. Check yours before cutting
+  // The pilot (80 mm, 10 mm long) and bolt circle are from the gearbox maker's drawing A3416
   param pilot_d = 80 mm in 60..82 mm "Gearbox pilot"
   param bolt_circle = 100 mm in 90..104 mm "Gearbox bolt circle"
   param bearing_d = 62 mm in 55..72 mm "Bearing seat, 6007"
-  sketch plan on yz(-154 mm) { outline = rect(89 mm, 122 mm, center: [2.5 mm, -10 mm]) }
-  plate = extrude(plan, 24 mm)
+  sketch plan on yz(-163 mm) { outline = rect(89 mm, 122 mm, center: [2.5 mm, -10 mm]) }
+  plate = extrude(plan, 33 mm)
   shaft_bore = hole(plate.right, at: [0, 0], d: 54 mm)
-  pilot = hole(plate.left, at: [0, 0], d: pilot_d + 0.1 mm, depth: 5 mm)
+  pilot = hole(plate.left, at: [0, 0], d: pilot_d + 0.1 mm, depth: 10.5 mm)
   // This bearing, not the gearbox, carries the rope's pull
   bearing_seat = hole(plate.right, at: [0, 0], d: bearing_d, depth: 14 mm)
   gearbox_bolts = hole(plate.left, at: ring(center: [0, 0], d: bolt_circle, count: 4, start: 45 deg), thread: "M6", depth: 12 mm)

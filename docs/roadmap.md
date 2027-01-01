@@ -6,7 +6,8 @@
 | Load simulation of the shaft, rope exit and nut bracket; hand calculations of the other loaded parts | Done |
 | Touch screen: program, tests, and its place in the cover | Done, never run on the real screen |
 | Firmware compiles and passes its simulated tests | Done |
-| Motor length, and the gearbox measured against its datasheet | Next |
+| Motor and gearbox from the maker's drawings | Done |
+| Motor and gearbox measured | Next |
 | Electronics on a table: stage 0, enable circuit, emergency stop | Next |
 | Review by a mechanical engineer and an electrician | Needed before any metal is ordered |
 | Drawings with tolerances, and a machining quote | After the measurements |

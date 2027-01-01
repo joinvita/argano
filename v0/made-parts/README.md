@@ -1,12 +1,12 @@
 # Metal parts
 
-One STEP file each, in mm, at nominal size. **Nothing here has been made or load-tested.** Check the assumptions in
-[BUILD.md](../BUILD.md#2-check-the-sizes-that-are-assumptions) before you order, above all for the motor plate and the shaft.
+One STEP file each, in mm, at nominal size. **Nothing here has been made or load-tested.** Check the sizes in
+[BUILD.md](../BUILD.md#2-check-the-sizes) before you order, above all for the motor plate and the shaft.
 
 | File | Qty | Material | How | Notes |
 |---|---:|---|---|---|
 | `back_plate` | 1 | 6061-T6 | Mill | 12 mm. Four M10 threads for the rack clamp |
-| `motor_plate` | 1 | 6061-T6 | Mill | 24 mm. Gearbox pilot and bolt circle are assumptions |
+| `motor_plate` | 1 | 6061-T6 | Mill | 33 mm. Recess 10.5 mm deep for the gearbox's collar |
 | `end_plate` | 1 | 6061-T6 | Mill | 16 mm |
 | `front_plate` | 1 | 6061-T6 | Mill | 24 mm. Holds the exit's two bearings |
 | `clamp_plate` | 1 | 6061-T6 | Mill or waterjet | 12 mm. Sits behind the upright |

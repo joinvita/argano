@@ -4,16 +4,16 @@ part "Gearbox 5:1" {
   color "#565d64"
   bought
   designation "StepperOnline AEP90-G5-D19 (5:1, 19 mm input)"
-  // rough: mass and outside shape. Shaft 22 × 47.5, body 105.5 and the 90 mm square are from the seller's page
-  mass 3.6 kg
-  sketch body_plan on yz(-259.5 mm) { outline = rect(90 mm, 90 mm, corner: 6 mm) }
-  adapter = extrude(body_plan, 32 mm)
-  sketch waist_plan on yz(-228 mm) { outline = circle(d: 88 mm) }
-  waist = extrude(waist_plan, 62 mm)
-  sketch flange_plan on yz(-166 mm) { outline = rect(90 mm, 90 mm, corner: 6 mm) }
-  flange = extrude(flange_plan, 12 mm)
+  // From the maker's drawing A3416. The shape between the two flanges is simplified
+  mass 3.3 kg
+  sketch body_plan on yz(-268.5 mm) { outline = rect(90 mm, 90 mm, corner: 6 mm) }
+  adapter = extrude(body_plan, 25 mm)
+  sketch waist_plan on yz(-243.5 mm) { outline = circle(d: 92 mm) }
+  waist = extrude(waist_plan, 71 mm)
+  sketch flange_plan on yz(-172.5 mm) { outline = rect(90 mm, 90 mm, corner: 6 mm) }
+  flange = extrude(flange_plan, 9.5 mm)
   sketch pilot_plan on flange.right { outline = circle(d: 80 mm) }
-  pilot = extrude(pilot_plan, 4 mm)
-  bolts = hole(flange.right, at: ring(center: [0, 0], d: 100 mm, count: 4, start: 45 deg), d: 6.5 mm, depth: 12 mm)
+  pilot = extrude(pilot_plan, 10 mm)
+  bolts = hole(flange.right, at: ring(center: [0, 0], d: 100 mm, count: 4, start: 45 deg), d: 6.5 mm, depth: 9.5 mm)
   frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
 }

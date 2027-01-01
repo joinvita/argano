@@ -14,13 +14,13 @@ Left and right are as you stand in front of the machine: motor on the left, stop
 
 Stop here if the drive does not behave as described. You have not paid for any metal yet.
 
-## 2. Check the sizes that are assumptions
+## 2. Check the sizes
 
 | Size | In the model | Measure it on |
 |---|---|---|
-| Motor length | 126 mm | Your motor. The motor cover depends on it |
-| Gearbox pilot and bolt circle | 80 mm and 100 mm, 4 x M6 | Your gearbox. They match its datasheet, but the motor plate depends on them |
-| Gearbox output shaft | 22 mm, with a 6 mm key | Your gearbox. It matches the datasheet, but the drum shaft's socket depends on it |
+| Motor | 107.9 mm long, plugs about 20 mm high | Your motor. The motor cover depends on it |
+| Gearbox collar (pilot) and bolt circle | 80 mm, 10 mm long, and 100 mm, 4 x M6 | Your gearbox. The motor plate depends on them |
+| Gearbox output shaft | 22 mm, with a 6 mm key | Your gearbox. The drum shaft's socket depends on it |
 | Screen | Glass 73.1 x 50.5 mm, four holes 60 x 41 mm apart | Your screen, before you print the motor cover and the bracket |
 | Rack upright | 75 x 75 mm | Your rack. The clamp bolts depend on it |
 | Hole in the upright | 15.5 mm pin | Your rack. The pin and the back plate's hole depend on it |
@@ -67,7 +67,7 @@ together once without rope or grease. The drum must slide freely along both keys
 
 **Motor, earth and covers**
 
-20. Leave the gearbox and motor off until stage 0 says to fit them. Then push the gearbox shaft and its key into the drum shaft's socket, and fit four M6 bolts.
+20. Leave the gearbox and motor off until stage 0 says to fit them. Then push the gearbox shaft and its key into the drum shaft's socket, and fit four M6 x 20 bolts through the gearbox's flange. Turn the motor so that **its plugs face down**: there is no room above it.
 21. Connect the earth cable to the M5 hole at the back plate's motor end. Check with a meter that every metal part is connected to earth.
 22. Mount the controller and the stop button, and lead the cables through the hole in the end plate.
 23. Flash the screen and test it on the table. Put it face down into the recess of the motor cover's window, lay the printed bracket on its back, and fit four M3 x 10 screws gently: they only hold the screen. Lead its cable to the controller, away from the motor's cables.
