@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // From TrentIndeed/Joulvo-Open v0/firmware/include/control_core.h, commit 53092da. Copyright (c) 2026 Trent (@TrentIndeed).
 // CHANGED 2027-01-01 for this project: this header; the bus-voltage ceiling in Limits::valid(); the force ceiling
-// (MAX_LB = 221, was 100) in valid() and configure(); ceilings of letGoMassKg (15, was 8) and quickLbPerSecond (100, was 60). Also check motion freshness and cap post-profile resistance during thermal easing.
+// (MAX_LB = 221, was 100) in valid() and configure(); ceilings of letGoMassKg (15, was 8) and quickLbPerSecond (100, was 60);
+// chain, band and reverse chain follow rangeLowM..rangeHighM (was 0..travelM), and reverse chain starts at the set weight and gets lighter
+// (was: starts heavier, ends at the set weight);
+// preflight also checks that speed and torque readings are fresh; thermalLb caps the pull after the mode's curve. Nothing else.
 #pragma once
 #include <cmath>
 #include <cstdint>
@@ -34,7 +37,7 @@ inline float multiplier(Mode mode,float x,bool returning,float percent) {
     case Mode::Eccentric:return returning?1+i:1;
     case Mode::Chain:return 1+x*i;
     case Mode::Band:return 1+std::pow(x,2.2f)*i;
-    case Mode::ReverseChain:return 1+i-x*i;
+    case Mode::ReverseChain:return std::max(.2f,1-x*i);   // CHANGED; never all the way to a loose rope
     default:return 1;
   }
 }
@@ -201,6 +204,10 @@ public:
   // let go: how readily (1 low, 2 medium, 3 high), whether it happens now, how often since the start, and what it looked like
   int letGoLevel=letgo::DEFAULT_LEVEL;
   bool letGo=false;
+  // CHANGED: the user's own range, measured by the caller. rangeBlend 0..1 fades chain, band and reverse chain in; 0 = plain weight.
+  float rangeLowM=0,rangeHighM=0,rangeBlend=0;
+  float rangeShare() const {return std::max(0.f,std::min(1.f,(positionM-rangeLowM)/std::max(.05f,rangeHighM-rangeLowM)));}
+  float modePercent(Mode m) const {return m==Mode::Eccentric?profile.intensityPercent:profile.intensityPercent*rangeBlend;}
   uint32_t letGoCount=0;
   const char* letGoWhy=nullptr;
   float letGoMps=0,letGoAtM=0,letGoLb=0,letGoSum=0,letGoMost=0,brakeLb=0;      // letGoMost: the highest share of the way to let go that a held rope reached
@@ -425,12 +432,12 @@ public:
     if(profile.repTarget&&reps>=profile.repTarget){stop();return {};}
     Mode m=returning&&!profile.sameReturn?profile.returnMode:profile.mode;
     float desired=externalForceN>=0?externalForceN/NEWTONS_PER_LB:
-      profile.targetLb*multiplier(m,positionM/profile.travelM,returning,profile.intensityPercent);
+      profile.targetLb*multiplier(m,rangeShare(),returning,modePercent(m));
     const bool quick=externalForceN<0&&limits.quickLbPerSecond>0;
     if(quick){
       const float step=rampLb*dt;
       levelLb+=std::max(-step,std::min(step,profile.targetLb-levelLb));
-      desired=levelLb*multiplier(m,positionM/profile.travelM,returning,profile.intensityPercent);
+      desired=levelLb*multiplier(m,rangeShare(),returning,modePercent(m));
     }
     desired=std::min(forceLimitLb(),desired);
     // Passive resistance still reels inward. Unload at the physical retracted end.

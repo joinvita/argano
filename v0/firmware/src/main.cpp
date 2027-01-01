@@ -59,9 +59,9 @@ static void sendStatus() {
   const Status s = now();
   static char b[700];
   snprintf(b, sizeof b,
-    "{\"travelLimit\":%.3f,\"state\":\"%s\",\"problem\":\"%s\",\"refused\":\"%s\",\"zero\":%d,\"row\":%d,\"letGo\":%d,\"gate\":%d,\"eased\":%d,\"kg\":%.1f,\"target\":%.1f,\"max\":%.1f,"
+    "{\"travelLimit\":%.3f,\"state\":\"%s\",\"problem\":\"%s\",\"refused\":\"%s\",\"zero\":%d,\"row\":%d,\"letGo\":%d,\"gate\":%d,\"eased\":%d,\"learn\":%d,\"kg\":%.1f,\"target\":%.1f,\"max\":%.1f,"
     "\"m\":%.3f,\"mps\":%.2f,\"reps\":%u,\"watts\":%.0f,\"spm\":%.1f,\"volts\":%.0f,\"driveC\":%.0f,\"motorC\":%.0f,\"motorTempFitted\":%d,\"load\":%.0f,\"heat\":%.2f,\"counts\":%ld,\"busErrors\":%u}",
-    config::MAX_TRAVEL_M, s.state, s.problem ? s.problem : "", s.refused ? s.refused : "", s.referenced, s.rowing, s.letGo, s.gate, s.eased, s.kg, s.targetKg, s.maxKg,
+    config::MAX_TRAVEL_M, s.state, s.problem ? s.problem : "", s.refused ? s.refused : "", s.referenced, s.rowing, s.letGo, s.gate, s.eased, s.learning, s.kg, s.targetKg, s.maxKg,
     s.posM, s.mps, unsigned(s.reps), s.watts, s.spm, s.volts, s.driveC, s.motorC, config::MOTOR_TEMP_FITTED, s.loadPercent, s.heat, long(s.counts), unsigned(s.busErrors));
   web.send(200, "application/json", b);
 }

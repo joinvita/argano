@@ -258,14 +258,14 @@ private:
     else {
       if (saved.reps) snprintf(b, sizeof b, "%d", saved.reps); else snprintf(b, sizeof b, "No limit");
       if (saved.reps) option(c, Less1, More1, "Rep limit", b); else { option(c, Less1, More1, "Rep limit", ""); c.middle(SMALL, 232, 86, "None", WHITE); }
-      if (!oneOption()) { snprintf(b, sizeof b, "%d %%", saved.percent); option(c, Less2, More2, saved.mode == 1 ? "Extra return" : "Extra", b); }
+      if (!oneOption()) { snprintf(b, sizeof b, "%d %%", saved.percent); option(c, Less2, More2, saved.mode == 1 ? "Extra return" : saved.mode == 4 ? "Less at top" : "Extra at top", b); }
     }
     face(c, Flip, PANEL, EDGE); c.label(BODY, rect(Flip, drawPage), "Flip screen", WHITE); c.round(rect(Done, drawPage), 10, WHITE); c.label(BODY, rect(Done, drawPage), "Done", BLACK);
   }
   void drawSet(Canvas& c, uint32_t ms) {
     drawPage = Page::Set; char b[32]; (void)ms;
     const char* line = look.is(Look::Easing) ? "Easing off" : look.is(Look::LetGo) ? "Handle released, reeling in" : look.refused[0] ? words(look.refused)
-      : look.is(Look::Gate) ? "Pull out to pick up the new weight" : look.is(Look::Eased) ? "Motor hot: weight eased" : modeName(look.mode);
+      : look.is(Look::Gate) ? "Pull out to pick up the new weight" : look.is(Look::Eased) ? "Motor hot: weight eased" : look.is(Look::Learning) ? "First rep: measuring your range" : modeName(look.mode);
     const bool loud = look.flags & (Look::LetGo | Look::Gate | Look::Eased) || look.refused[0];
     c.text(SMALL, 10, 22, line, loud ? ACCENT : SOFT); if (!loud) heatBar(c, 226, 14, 72);
     if (rowSet()) {

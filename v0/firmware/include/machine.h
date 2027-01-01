@@ -13,14 +13,14 @@ struct Hal : SerialPort {
 
 struct Command {
   enum class Op : uint8_t { Stop, FindZero, Start, Weight, Reset, Seen } op = Op::Seen;
-  float kg = 0, percent = 25, travelM = .8f;
+  float kg = 0, percent = 25;
   kinetiq::Mode mode = kinetiq::Mode::Standard;
   bool row = false; uint8_t gear = 5, drag = 3; uint16_t reps = 0;
 };
 
 struct Status {
   const char* state = ""; const char* problem = nullptr; const char* refused = nullptr;
-  bool referenced = false, homing = false, rowing = false, letGo = false, gate = false, eased = false;
+  bool referenced = false, homing = false, rowing = false, letGo = false, gate = false, eased = false, learning = false;   // learning: the first rep is measuring your range
   float heat = 0, kg = 0, targetKg = 0, maxKg = 0, posM = 0, mps = 0, watts = 0, spm = 0, volts = 0, driveC = 0, motorC = 0, loadPercent = 0;
   int32_t counts = 0; uint32_t reps = 0, busErrors = 0;
   uint8_t mode = 0, gear = 5; uint16_t repTarget = 0; bool running = false;   // what the current set was started with
@@ -54,7 +54,7 @@ public:
         if (c.row ? (c.gear < 1 || c.gear > 10 || c.drag < 1 || c.drag > 10) : !okKg(c.kg)) { refused = "bad_setting"; return; }
         if (!c.row && needsRest(c.kg, c.mode, c.percent)) { refused = "motor_needs_rest"; return; }
         kinetiq::Profile p; p.targetLb = c.row ? 0 : c.kg * config::KG_TO_LB; p.mode = c.mode;
-        p.intensityPercent = c.percent; p.travelM = c.travelM; p.repTarget = 0;
+        p.intensityPercent = c.percent; p.repTarget = 0;
         if (!core.configure(p)) { refused = "bad_setting"; return; }
         // Checked here first: the core turns a refused start into a fault, which is right for a fault and harsh for "find zero first".
         if (const char* no = why(ms)) { refused = no; return; }
@@ -64,7 +64,7 @@ public:
         core.thermalLb = core.forceLimitLb();
         if (heat > config::HEAT_START) core.thermalLb = std::min(core.thermalLb, lastingKg() * config::KG_TO_LB);
         core.rampLb = std::max(10.f, c.kg * config::KG_TO_LB / 8);   // lb/s: any weight is there within 8 s
-        counter.start(ropeM()); repTarget = c.row ? 0 : c.reps; return;
+        counter.start(ropeM()); core.rangeLowM = core.rangeHighM = core.rangeBlend = 0; repTarget = c.row ? 0 : c.reps; return;
       }
     }
   }
@@ -136,6 +136,7 @@ public:
     s.volts = f.voltage; s.driveC = f.fetC; s.motorC = f.motorC; s.loadPercent = drive.loadPercent;
     s.counts = drive.counts; s.reps = counter.reps; s.busErrors = drive.busErrors;
     s.mode = rowing ? 5 : uint8_t(core.profile.mode) /* 5 = rowing, as in screen_link.h */; s.gear = row.gear; s.repTarget = repTarget; s.running = core.state == kinetiq::State::Running;
+    s.learning = s.running && !core.homing && !rowing && followsRange() && !counter.reps;
     return s;
   }
   bool isEasing() const { return easing; }
@@ -169,7 +170,8 @@ private:
   // The weight the motor can hold for as long as you like, with 10% to spare.
   static float lastingKg() { return config::MOTOR_RATED_NM * config::GEAR_RATIO / config::DRUM_RADIUS_M / 9.80665f * .9f; }
   bool needsRest(float kg, kinetiq::Mode mode, float percent) const {
-    const float peak = kg * (mode == kinetiq::Mode::Standard ? 1.f : 1.f + percent / 100.f);
+    using M = kinetiq::Mode;   // constant and reverse chain never pull more than the set weight
+    const float peak = kg * (mode == M::Standard || mode == M::ReverseChain ? 1.f : 1.f + percent / 100.f);
     return std::min(peak, core.forceLimitLb() / config::KG_TO_LB) > lastingKg() && heat > config::HEAT_START;
   }
   static float overloadRate(float load) {      // share of the allowed time used per second
@@ -206,8 +208,14 @@ private:
   }
   float ropeMps() const { return core.feedback.turnsPerSecond * kinetiq::PI2 * config::DRUM_RADIUS_M * core.limits.payoutSign; }
   float ropeM() const { return (core.feedback.turns - core.zeroTurns) * kinetiq::PI2 * config::DRUM_RADIUS_M * core.limits.payoutSign; }
+  bool followsRange() const { using M = kinetiq::Mode; const M m = core.profile.mode; return m == M::Chain || m == M::Band || m == M::ReverseChain; }
   void endOfSet(uint32_t ms, float dt) {
     counter.step(ropeM());
+    if (counter.reps) {       // slide to a changed range, so the pull never jumps
+      const auto slide = [dt](float& v, float to) { const float d = .3f * dt; v += std::max(-d, std::min(d, to - v)); };
+      if (core.rangeBlend == 0) { core.rangeLowM = counter.bottom; core.rangeHighM = counter.top; }
+      slide(core.rangeLowM, counter.bottom); slide(core.rangeHighM, counter.top); core.rangeBlend = std::min(1.f, core.rangeBlend + dt);
+    }
     if (repTarget && counter.reps >= repTarget && ropeMps() > -.05f) { core.stop(); return; }   // at the bottom of the last rep
     homeStill = ropeM() < .05f && std::fabs(ropeMps()) < .02f ? homeStill + dt : 0;
     if (homeStill > 60 || (homeStill > 1 && ms - seenAt > PHONE_LOST_MS)) core.stop();
