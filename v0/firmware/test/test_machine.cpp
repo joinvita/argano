@@ -14,6 +14,9 @@ static int failed = 0;
 constexpr double R = config::DRUM_RADIUS_M, G = config::GEAR_RATIO;
 struct Sim : Hal {
   uint32_t us = 0; std::map<uint16_t, uint16_t> reg; std::deque<std::pair<uint32_t, uint8_t>> line;
+  uint32_t replyDelayUs = 0;
+  double brakeScale = 1, driveC = 30;
+  bool noMotorRegister = false;
   int loseReplyReg = -1;   // apply the request but discard its reply
   int rejectReg = -1;   // reply with a Modbus exception only for this register
   bool dead = false, estop = true, stuckOn = false, storedTorque = false, fault = false; uint32_t lastEdge = 0; bool pumped = false;
@@ -28,18 +31,18 @@ struct Sim : Hal {
     if (dead) return;
     CHECK(n == 8 && modbusCrc(d, 6) == (d[6] | d[7] << 8));
     const uint16_t a = d[2] << 8 | d[3], w = d[4] << 8 | d[5]; std::vector<uint8_t> r;
-    if (a == rejectReg) r = {d[0], uint8_t(d[1] | 0x80), 3};
+    if (a == rejectReg || (noMotorRegister && d[1] == 3 && a <= 0x4031 && a + w > 0x4031)) r = {d[0], uint8_t(d[1] | 0x80), 3};
     else if (d[1] == 6) { reg[a] = w; if (a == 0x0341 && w && reg[0x0A05]) storedTorque = true; r.assign(d, d + 6); }
     else {
       const int32_t c = int32_t(123456 + sign * x / (2 * M_PI * R) * G * 10000);
       reg[0x4016] = uint16_t(c); reg[0x4017] = uint16_t(uint32_t(c) >> 16); reg[0x4001] = uint16_t(int16_t(lround(sign * v / (2 * M_PI * R) * 60 * G)));
-      reg[0x4003] = uint16_t(int16_t(torqueNow)); reg[0x4006] = uint16_t(volts * 10); reg[0x4030] = 300; reg[0x4031] = uint16_t(motorC * 10);
+      reg[0x4003] = uint16_t(int16_t(torqueNow)); reg[0x4006] = uint16_t(volts * 10); reg[0x4030] = uint16_t(driveC * 10); reg[0x4031] = uint16_t(motorC * 10);
       reg[0x410A] = fault ? 3 : on() ? 2 : 1;
       r = {d[0], 3, uint8_t(2 * w)}; for (int i = 0; i < w; i++) { r.push_back(reg[a + i] >> 8); r.push_back(uint8_t(reg[a + i])); }
     }
     if (a == loseReplyReg) return;
     const uint16_t crc = modbusCrc(r.data(), r.size()); r.push_back(uint8_t(crc)); r.push_back(crc >> 8);
-    uint32_t t = us + 695 + 1000; for (uint8_t b : r) { t += 87; line.push_back({t, b}); }
+    uint32_t t = us + 695 + 1000 + replyDelayUs; for (uint8_t b : r) { t += 87; line.push_back({t, b}); }
   }
   double pullN() const { return -sign * torqueNow / 1000 * config::MOTOR_RATED_NM * G / R; }   // + = reeling in
   void physics(double dt) {
@@ -48,6 +51,7 @@ struct Sim : Hal {
     const double rpm = sign * v / (2 * M_PI * R) * 60 * G;   // torque-mode speed limit
     if (on() && t > 0 && rpm > reg[0x0347]) t = std::max(-lo, -(rpm - reg[0x0347]) * 20);
     if (on() && t < 0 && -rpm > reg[0x0348]) t = std::min(hi, (-rpm - reg[0x0348]) * 20);
+    if (sign * t > 0) t *= brakeScale;   // less available payout torque
     torqueNow = t;
     if (held) v = heldV;
     else {
@@ -231,6 +235,37 @@ static void hotWeightIncrease() {
   CHECK(kgOf(r.s.pullN()) < 61); CHECK(r.m.core.active());
   c.kg = 30; r.send(c); r.run(6); CHECK(fabs(kgOf(r.s.pullN()) - 30) < .3);
 }
+static void missingMotorTemperature() {
+  Rig required; required.s.noMotorRegister = true; required.zero();
+  CHECK(!required.m.core.referenced); CHECK(!required.s.on()); CHECK(required.m.drive.busErrors > 0);
+  Rig r(PAYOUT_SIGN, config::limits(false)); r.s.noMotorRegister = true; r.ready(9);
+  CHECK(r.m.core.active()); CHECK(r.m.drive.busErrors == 0); CHECK(!r.m.core.feedback.motorThermistorEnabled);
+  CHECK(fabs(kgOf(r.s.pullN()) - 9) < .3); CHECK(r.m.status().maxKg <= 9.08f);
+  Command c; c.op = Command::Op::Weight; c.kg = 10; r.send(c); CHECK(r.m.status().refused);
+  r.s.driveC = 85; r.run(.8); CHECK(r.m.core.fault && !strcmp(r.m.core.fault, "temperature")); CHECK(!r.s.on());
+}
+static void moderateOverload() {
+  Rig r; r.ready(80); const float initial = r.m.status().heat; r.run(10);
+  CHECK(r.m.status().heat > initial); CHECK(!r.m.status().eased);
+  r.run(120); CHECK(r.m.status().eased); CHECK(r.m.core.active());
+  CHECK(kgOf(r.s.pullN()) > 66 && kgOf(r.s.pullN()) < 70);
+  Rig light; light.ready(65); light.run(140); CHECK(!light.m.status().eased); CHECK(light.m.core.active());
+}
+static void delayedRelease() {
+  double worst = 0;
+  for (int sign : {1, -1}) for (double out : {.06, .1, .15, .2, .25, .3, .5})
+  for (int offset : {0, 6, 12, 18}) {
+    auto l = config::limits(); l.payoutSign = sign; Rig r(sign, l);
+    r.zero(); r.start(100); r.run(.3); r.hold(.25); r.run(out / .25); r.hold(0); r.run(12);
+    r.s.replyDelayUs = 1000; r.s.brakeScale = .5; r.run(.3 + offset * .001);
+    CHECK(kgOf(r.s.pullN()) > 25); r.s.hit = 0; r.s.held = false; r.run(3);
+    worst = std::max(worst, r.s.hit);
+    CHECK(!r.m.core.fault); CHECK(r.s.hit > 0 && r.s.hit < .45);
+  }
+  printf("  delayed replies and half braking: worst arrival %.3f m/s\n", worst);
+  Rig lost; lost.ready(40); lost.s.replyDelayUs = 22000; lost.s.held = false; lost.run(.35);
+  CHECK(lost.m.core.fault); CHECK(!lost.s.on()); CHECK(!lost.m.isEasing());
+}
 static void answersLast() { Rig r; r.run(3); r.start(5); r.run(.1); r.op(Command::Op::Seen); r.run(.1); CHECK(r.m.status().refused); r.run(4.2); CHECK(!r.m.status().refused); }
 
 // The real screen program, a cable that carries its bytes, and the real machine firmware.
@@ -262,6 +297,7 @@ int main() {
   RUN(boot); RUN(stuckEnable); RUN(lockedBuild); RUN(needsZero); RUN(findZero); RUN(rightWeight); RUN(reps); RUN(repTargetEndsSet); RUN(slamHomeEndsSet); RUN(letGo); RUN(stopEases); RUN(faultEases);
   RUN(boardHangs); RUN(busLost); RUN(emergencyStop); RUN(driveFault); RUN(phoneLost); RUN(heavierNeedsPull); RUN(rowing); RUN(otherDirection); RUN(busRate);
   RUN(torqueWriteRejected); RUN(torqueReplyLostWhileEasing); RUN(stopNearExit); RUN(reelLimitRejected); RUN(motionFeedbackLost); RUN(hotWeightIncrease);
+  RUN(missingMotorTemperature); RUN(moderateOverload); RUN(delayedRelease);
   RUN(hundredKilosLasts); RUN(heavyStopEases); RUN(fiveHeavyReps);
   RUN(letGoArrivesSlowly); RUN(pullStaysNearExit); RUN(answersLast); RUN(setFromTheScreen);
   if (failed) printf("\n%d CHECKS FAILED\n", failed); else printf("\nall passed\n");

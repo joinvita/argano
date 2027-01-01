@@ -60,7 +60,7 @@ together once without rope or grease. The drum must slide freely along both keys
 
 **Close the frame**
 
-16. Wind the rope onto the drum, in the groove and in one layer. About 2 turns must always stay on.
+16. Wind the rope onto the drum, in the groove and in one layer. With power isolated, count the full wraps remaining at maximum intended extension, including any expected overrun. Require at least two complete wraps and verify the knot stays seated. The nominal design leaves only [33 mm beyond 2.5 m](../docs/mechanics.md#rope-retention) before dropping below two wraps. Reduce usable travel if necessary. The firmware cannot physically prevent further payout.
 17. Lead the free end through the ring and out between the two rollers.
 18. Fit the front plate with four M8 x 30 screws.
 19. Fit the rubber-covered, steel-cored stop ball, then the swivel and the handle. The ball must be larger than the gap between the rollers.

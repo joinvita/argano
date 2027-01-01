@@ -25,7 +25,7 @@ constexpr uint16_t BRAKE_WATTS = 300, BRAKE_OHMS = 40;
 constexpr float MAX_ROPE_MPS   = 2.2f;     // faster trips. 4886 rpm at the motor, which is rated 3000 and allows 6000
 constexpr float REEL_IN_MPS    = 1.2f;     // limit held by the DRIVE, so it still works if the ESP32 dies
 // Close to the exit the drive's limit comes down, so a dropped handle arrives slowly: REEL_EXIT_MPS at the exit, REEL_SLOPE more per metre out.
-constexpr float REEL_EXIT_MPS  = 0.3f, REEL_SLOPE = 4.0f;
+constexpr float REEL_EXIT_MPS  = 0.3f, REEL_SLOPE = 2.5f;
 // Torque the motor may use to push the rope OUT (braking a released handle). Small on purpose.
 constexpr uint16_t PAYOUT_TORQUE_PERMILLE = 100;
 // Does U40.31 read a believable motor temperature on your motor? If not: false, and the core holds the machine to 9 kg (20 lb).
@@ -37,7 +37,7 @@ constexpr float HEAT_EASE = .65f, HEAT_STOP = .85f, HEAT_START = .35f;   // shar
 constexpr float COOL_SECONDS = 240;        // from full to empty with no load. GUESS: the manual does not say.
 constexpr float KG_TO_LB = 2.2046226f;
 
-inline kinetiq::Limits limits() {
+inline kinetiq::Limits limits(bool motorTempFitted = MOTOR_TEMP_FITTED) {
   kinetiq::Limits l;
   constexpr float stageKg[] = {5, 5, 20, 45, 100};
   const float kg = stageKg[COMMISSIONING_STAGE];
@@ -46,8 +46,8 @@ inline kinetiq::Limits limits() {
   l.payoutSign = PAYOUT_SIGN;
   l.radiusM = DRUM_RADIUS_M;
   l.maxForceLb = l.testingMaxForceLb = kg * KG_TO_LB;
-  if (!MOTOR_TEMP_FITTED) l.maxForceLb = std::min(l.maxForceLb, kinetiq::Limits::UNFITTED_MAX_LB);
-  l.motorThermistor = MOTOR_TEMP_FITTED;
+  if (!motorTempFitted) l.maxForceLb = std::min(l.maxForceLb, kinetiq::Limits::UNFITTED_MAX_LB);
+  l.motorThermistor = motorTempFitted;
   l.stopLoop = true;
   l.maxTorqueNm = l.maxForceLb * kinetiq::NEWTONS_PER_LB * DRUM_RADIUS_M * 1.06f;
   l.maxTravelM = MAX_TRAVEL_M;

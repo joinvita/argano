@@ -169,7 +169,10 @@ private:
   bool needsRest(float kg) const { return kg > lastingKg() && heat > config::HEAT_START; }
   static float overloadRate(float load) {      // share of the allowed time used per second
     const auto& t = config::OVERLOAD; const int n = sizeof t / sizeof *t;
-    if (load <= t[0][0]) return 0;
+    if (load <= 1.f) return 0;
+    // No trip data between rated torque and the first point. Charge the
+    // first point's rate throughout that gap instead of cooling under overload.
+    if (load <= t[0][0]) return 1 / t[0][1];
     for (int i = 1; i < n; i++) if (load <= t[i][0]) {
       const float a = (load - t[i-1][0]) / (t[i][0] - t[i-1][0]); return 1 / t[i-1][1] + a * (1 / t[i][1] - 1 / t[i-1][1]);
     }
@@ -177,7 +180,7 @@ private:
   }
   void warm(float dt) {
     const float load = std::fabs(drive.torquePermille) / 1000.f, rate = overloadRate(load);
-    heat = std::max(0.f, std::min(1.f, heat + dt * (rate > 0 ? rate : -std::max(0.f, 1.15f - load) / 1.15f / config::COOL_SECONDS)));
+    heat = std::max(0.f, std::min(1.f, heat + dt * (rate > 0 ? rate : -std::max(0.f, 1.f - load) / config::COOL_SECONDS)));
     if (core.state != kinetiq::State::Running || core.homing || rowing) return;
     if (heat > config::HEAT_STOP) core.stop();          // still too much, e.g. an eccentric extra on top
     else if (heat > config::HEAT_EASE && capKg > lastingKg()) { capKg = lastingKg(); setLevel(gate.level); }   // stays down for the rest of the set

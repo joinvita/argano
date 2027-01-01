@@ -108,7 +108,7 @@ private:
         switch (slow++ % 4) {
           case 0: case 2: job = Job::Status; bus.read(0x410A, 1, us); return;
           case 1: job = Job::Power; bus.read(0x4006, 2, us); return;
-          default: job = Job::Temperature; bus.read(0x4030, 2, us); return;
+          default: job = Job::Temperature; bus.read(0x4030, lim.motorThermistor ? 2 : 1, us); return;
         }
     }
   }
@@ -144,7 +144,7 @@ private:
       case Job::Power:
         fb.voltage = bus.word(0) / 10.f; loadPercent = bus.word(1) / 10.f; fb.busAt = ms; fb.seenBus = true; break;
       case Job::Temperature:
-        fb.fetC = int16_t(bus.word(0)) / 10.f; fb.motorC = int16_t(bus.word(1)) / 10.f; fb.tempAt = ms; fb.seenTemp = true;
+        fb.fetC = int16_t(bus.word(0)) / 10.f; fb.motorC = lim.motorThermistor ? int16_t(bus.word(1)) / 10.f : 0; fb.tempAt = ms; fb.seenTemp = true;
         fb.motorThermistorEnabled = fb.motorC > 2 && fb.motorC < 150; fb.thermistorEnableAt = ms; break;
       case Job::Torque: sentTorque = int16_t(writing); if (!sentTorque) needZero = false; break;
       case Job::ReelLimit: sentReel = writing; reelUnknown = false; break;

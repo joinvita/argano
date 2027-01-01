@@ -28,7 +28,7 @@ limit fails. The numbers say how many times stronger a part is than it needs to 
 | Groove walls of the drum | 110 | 42 |
 | Nut bracket's two M6 screws | 11 | 4.3 |
 | Shaft bearings: 6203 / 6007 | 8.2 / 25 | 3.1 / 9.6 |
-| Exit bearings, rope pulled 90 degrees sideways | 3.1 | 1.2: they would dent |
+| Exit bearings, rope pulled 90 degrees sideways | 3.1 | 1.2: below target |
 | Clamp plate, bolts at 25 N·m | 2.7 | 2.7 |
 | Clamp bolts, sideways pull | 41 | 16 |
 | Grip on the upright against sliding | 15 | 5.8 |
@@ -46,10 +46,76 @@ Three parts also went through a simulated load test, one at a time, at the motor
 estimate: a 100 kg setting would feel like 105 kg on the way out and 95 kg on the way back, before gearbox friction. Nobody has measured it.
 
 **A dropped handle.** The motor's rotor feels like about 12 kg at the rope. Let go 10 cm from the exit, it used to arrive at 1.2 m/s,
-with a blow of about 4,000 N in the rope. The firmware now lowers the drive's speed limit near the exit, so it arrives at 0.3 to 0.4 m/s
-in the simulation: about 1,000 to 1,400 N. This relies on the real drive braking as its manual describes.
+with a blow of about 4,000 N in the rope. The firmware now reduces the speed limit over the last 36 cm.
+At 100 kg, the simulator adds 1 ms to each reply and halves available payout braking. Across seven release distances
+(6 to 50 cm), four bus timings and both motor directions, the highest arrival speed was 0.375 m/s.
+A separate 22 ms delay test checks shutdown, with no speed guarantee once communication fails.
+The model assumes immediate speed regulation and a 12.5 kg equivalent mass. Measure actual response before relying on it.
 
 Not calculated: wear, your rack, and the welds or castings of bought parts. Have someone qualified check the design before it is built.
+
+## Thermal model
+
+The firmware counts the fraction of an estimated overload allowance used. At or below rated torque the estimate
+cools in proportion to the unused torque, reaching zero cooling at rated torque. Above rated and through 115%,
+it charges 1/300 per second, using the first available estimate throughout the unknown range. Above 115% it
+interpolates rates between the drive graph points. The cooling time of 240 s at idle remains unmeasured.
+A restart assumes 35% used and can underestimate a hot motor. Do not restart to clear a rest warning.
+
+Easing begins at 65%, with a stop above 85%. Run `python3 tools/sizing.py --set-kg 80` for constant-torque
+estimates. Starting heat, the ramp, friction, motion and drive feedback all affect elapsed time.
+The 300 s allowance is a firmware assumption, not a measured trip time.
+
+## Exit bearing option
+
+Run `python3 tools/exit_and_rope.py` to compare the current 6812 pair with an opposed **back-to-back**
+angular-contact pair. The candidate uses two [Schaeffler 71812-TN bearings](https://www.industrial.cz/documents/16uj000101/cs/71812-tn.pdf)
+(60 × 78 × 10 mm, 40°). The envelope fits the nominal seats. The CAD and parts list still describe the 6812 design.
+
+| Dimension along the exit axis | Current | Candidate |
+|---|---:|---:|
+| Rear and front bearing seats, mm | 42–52 and 56–66 | 42–52 and 56–66 |
+| Effective support positions, mm | 47 and 61 | 18.1 and 89.9 |
+| Effective span, mm | 14 | 71.8 |
+| Front radial reaction at peak side pull | 9.71 kN | 2.93 kN |
+| Rear radial reaction, opposite direction | 7.12 kN | 0.35 kN |
+
+The roller puts the transverse load at 99.5 mm. The idealized pressure centres are 33.9 mm outward from each
+inward face (52 and 56 mm), consistent with 5 + 34.5 × tan(40°). The longer moment arm reduces radial
+reactions. The axial component of the rope force still acts on the assembly. These numbers **do not establish
+a combined-load margin**. Even the current 11.4 kN static rating is an assumption. For example,
+[ZKL lists 8.8 kN for its 61812-2RS](https://www.zkl.cz/en/p/61812-2RS).
+
+**Do not substitute these bearings in the build instructions.** Before releasing a revision, have the supplier
+verify the pressure centres, equivalent loads, life, alignment and [preload arrangement](https://www.skf.com/uk/products/thin-section-bearings/introduction-thin-section/selecting-the-bearing-type).
+Check the 65 mm inner shoulders and 72 mm housing shoulder against the bearing drawing, including fillets.
+Resolve the 0.1 mm nominal gap between the spigot end and retaining ring, specify spacer tolerances and retention,
+and provide grease and dust protection for the open pair. Verify swivel torque, end play and side loading on a fixture.
+
+## Rope retention
+
+The model starts the drum at 79.1 mm. Its last groove centre is at −102.725 + 27.5 × 3.5 = −6.475 mm
+relative to the drum. That gives about 20.75 turns to the exit at home. Using the assembly's 135.09 mm per
+turn leaves **2.24 nominal turns at 2.5 m**. Only 33 mm more payout would leave exactly two turns.
+Actual seating, the flange transition, stretch and packing can consume that reserve. A travel fault releases
+torque and cannot stop a person pulling farther. Check actual wraps over the full stroke and expected overrun
+before powered use. Do not count the partial turn into the flange as a full wrap.
+
+The [capstan relation](https://engineeringstatics.org/pdf/statics.pdf#page=348) gives the minimum tail tension at
+impending slip, T × exp(−2πμN), for N turns. These friction values are examples, not measurements of greased UHMWPE.
+
+| Assumed friction μ | Minimum tail force at peak, two turns | Whole turns for a 2:1 tension ratio |
+|---:|---:|---:|
+| 0 | 2,588 N | Impossible |
+| 0.02 | 2,013 N | 6 |
+| 0.05 | 1,381 N | 3 |
+| 0.08 | 947 N | 2 |
+| 0.10 | 737 N | 2 |
+
+A 2:1 ratio is an illustration, not a design requirement. Actual tail tension can be higher. Take no friction
+credit in the strength check. Verify the termination for the full load, including shock, with the rope supplier.
+Check for pull-through, creep, abrasion and clearance in the 10 mm diameter, 6 mm deep recess. The assumed
+50% knot efficiency still needs testing.
 
 ## Rules
 
