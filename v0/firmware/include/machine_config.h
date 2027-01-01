@@ -2,6 +2,7 @@
 // Everything you change for YOUR build is here.
 #pragma once
 #include "control_core.h"
+#include "cooldown.h"
 #include <cstdint>
 
 #ifndef COMMISSIONING_STAGE
@@ -39,8 +40,7 @@ constexpr bool MOTOR_TEMP_FITTED = true;
 // Above the motor's rated torque it may only work for a while. Seconds until the drive trips (Er41.0), read by eye off figure 10-4 of its manual.
 // At a trip the pull is simply gone, so Machine keeps its own, more careful count and eases the weight down first.
 constexpr float OVERLOAD[][2] = {{1.15f, 300}, {1.2f, 230}, {1.3f, 80}, {1.4f, 40}, {1.5f, 30}, {1.6f, 20}, {1.8f, 14}, {2.0f, 10}, {2.5f, 5}, {3.0f, 3}, {3.5f, 2}};
-constexpr float HEAT_EASE = .65f, HEAT_STOP = .85f, HEAT_START = .35f;   // share of that time used: ease to a lasting weight / end the set / may start heavy again
-constexpr float COOL_SECONDS = 240;        // from full to empty with no load. GUESS: the manual does not say.
+constexpr float HEAT_EASE = .65f, HEAT_STOP = .85f;   // share of that time used: ease to a lasting weight / end the set
 constexpr float KG_TO_LB = 2.2046226f;
 
 inline kinetiq::Limits limits(bool motorTempFitted = MOTOR_TEMP_FITTED) {

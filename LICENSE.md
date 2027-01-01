@@ -4,7 +4,7 @@ Copyright (c) 2027 the Argano contributors, except where a file names someone el
 
 | What | Licence | Full text |
 |---|---|---|
-| Hardware design: `v0/assembly/`, `v0/cad/`, `v0/made-parts/`, `v0/printed-parts/`, `v0/print-plates/`, `v0/bom.csv`, `v0/BOM.md` | CERN Open Hardware Licence v2, Strongly Reciprocal (CERN-OHL-S-2.0) | [CERN-OHL-S-2.0](LICENSES/CERN-OHL-S-2.0.txt) |
+| Hardware design: `v0/assembly/`, `v0/cad/`, `v0/made-parts/`, `v0/printed-parts/`, `v0/print-plates/`, `v0/fasteners.csv`, `v0/preliminary/*.step`, `v0/preliminary/*.svg`, `v0/preliminary/drawings/*.svg`, `v0/bom.csv`, `v0/BOM.md` | CERN Open Hardware Licence v2, Strongly Reciprocal (CERN-OHL-S-2.0) | [CERN-OHL-S-2.0](LICENSES/CERN-OHL-S-2.0.txt) |
 | Documentation and pictures: every other `.md` file, and `docs/` | Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0) | [CC-BY-SA-4.0](LICENSES/CC-BY-SA-4.0.txt) |
 | Software: `v0/firmware/`, `v0/display/`, `tools/`, `.github/workflows/` | GNU General Public License v3.0 only (GPL-3.0-only) | [GPL-3.0](LICENSES/GPL-3.0.txt) |
 | `row_mode.h` and `weight_gate.h` in `v0/firmware/include/` | MIT | [MIT](LICENSES/MIT-openworkoutsystem.txt) |

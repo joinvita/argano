@@ -46,7 +46,7 @@ is controlled from its own touch screen or a phone. *Argano* is Italian for winc
 |---|---|
 | ![The drum on its shaft, the bronze nut that guides it and the rope exit in front](docs/img/drum-and-exit.webp) | ![Front, back, underside and end view](docs/img/views.webp) |
 
-<sub>All pictures are CAD renders. The screen is optional: the phone page does the same.</sub>
+<sub>All pictures are CAD renders. The screen is optional: the phone page includes additional controls for curves, damping, saved profiles and analysis.</sub>
 
 ## The screen
 
@@ -58,7 +58,8 @@ Starting needs a held press. STOP works the moment you touch it. These pictures 
 ## What it does
 
 - **Up to 100 kg in software.** About 75 kg for as long as you like, 100 kg for sets. Held still, 100 kg eases to about 68 kg after some 30 s to protect the motor.
-- **Resistance modes.** Constant, eccentric (heavier on the way back), chain, band, reverse chain and rowing. Chain and band add weight towards the top and reverse chain takes it away, over your own range: the first rep measures it. See [modes](v0/firmware/README.md#modes).
+- **Resistance modes.** Constant, eccentric (heavier on the way back), chain, band, reverse chain, rowing, custom curves and damper. Chain and band add weight towards the top and reverse chain takes it away, over your own range: the first rep measures it. See [modes](v0/firmware/README.md#modes).
+- **Training tools on the phone.** Save exercise profiles locally, review range, speed, estimated power and speed loss per rep, and simulate assistance without changing the pull.
 - **A rope that always leaves from the middle.** The groove in the drum is also the screw that slides it along its shaft, so there is no separate rope guide to drive.
 - **Adjustable position.** It mounts level or upright on a 75 mm rack upright, and the exit turns to follow the pull.
 - **Local control.** Use the screen, or your phone: the machine makes its own Wi-Fi network and serves the page. There is no account, app or cloud.

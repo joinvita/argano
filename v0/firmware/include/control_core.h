@@ -4,7 +4,7 @@
 // (MAX_LB = 221, was 100) in valid() and configure(); ceilings of letGoMassKg (15, was 8) and quickLbPerSecond (100, was 60);
 // chain, band and reverse chain follow rangeLowM..rangeHighM (was 0..travelM), and reverse chain starts at the set weight and gets lighter
 // (was: starts heavier, ends at the set weight);
-// preflight also checks that speed and torque readings are fresh; thermalLb caps the pull after the mode's curve. Nothing else.
+// preflight also checks that speed and torque readings are fresh; thermalLb caps the pull after the mode's curve. Added custom curves and speed-dependent damping.
 #pragma once
 #include <cmath>
 #include <cstdint>
@@ -14,7 +14,7 @@
 namespace kinetiq {
 constexpr float NEWTONS_PER_LB = 4.4482216153f;
 constexpr float PI2 = 6.28318530718f;
-enum class Mode { Standard, Eccentric, Chain, Band, ReverseChain };
+enum class Mode { Standard, Eccentric, Chain, Band, ReverseChain, Custom = 7, Damper = 8 };  // 5 rowing and 6 idle are reserved in history
 enum class State { Disarmed, Arming, Running, Fault };
 inline const char* stateName(State s) {
   return s==State::Running?"running":s==State::Arming?"arming":s==State::Fault?"fault":"disarmed";
@@ -23,10 +23,29 @@ inline bool parseMode(const char* name, Mode& m) {
   if (!name) return false;
   const char* names[]={"standard","eccentric","chain","band","reverse-chain"};
   for (int i=0;i<5;i++) if (!strcmp(name,names[i])) {m=static_cast<Mode>(i); return true;}
+  if (!strcmp(name,"custom")) { m=Mode::Custom; return true; }
+  if (!strcmp(name,"damper")) { m=Mode::Damper; return true; }
   return false;
 }
+struct Curve {
+  uint8_t point[5] = {100,100,100,100,100};
+  bool valid() const {
+    for (auto p : point) if (p < 20 || p > 200) return false;
+    return true;
+  }
+  float factor(float x) const {
+    const float t = std::clamp(x,0.f,1.f)*4;
+    const int i = std::min(3,int(t));
+    return (point[i]+(point[i+1]-point[i])*(t-i))*.01f;
+  }
+};
 struct Profile {
   Mode mode=Mode::Standard, returnMode=Mode::Standard;
+  Curve curve;
+  float peakFactor() const {
+    if (mode == Mode::Custom) return std::max(1.f,*std::max_element(curve.point,curve.point+5)*.01f);
+    return mode == Mode::Standard || mode == Mode::ReverseChain || mode == Mode::Damper ? 1.f : 1.f+intensityPercent*.01f;
+  }
   bool sameReturn=true;
   float targetLb=0, intensityPercent=25, travelM=.8f;
   uint32_t repTarget=0;
@@ -246,7 +265,7 @@ public:
   void stop() { forceLb=brakeLb=0; homing=letGo=false; if(state!=State::Fault)state=State::Disarmed; }
   bool configure(const Profile& p) {
     if(state!=State::Disarmed||!std::isfinite(p.targetLb)||p.targetLb<0||p.targetLb>Limits::MAX_LB||
-      !std::isfinite(p.intensityPercent)||p.intensityPercent<0||p.intensityPercent>100||
+      !p.curve.valid()||!std::isfinite(p.intensityPercent)||p.intensityPercent<0||p.intensityPercent>100||
       !std::isfinite(p.travelM)||p.travelM<.05f||p.travelM>3||p.repTarget>100) return false;
     if(limits.valid()&&(p.targetLb>forceLimitLb()||p.travelM>limits.maxTravelM))return false;
     profile=p; return true;
@@ -254,7 +273,7 @@ public:
   // A new resistance or curve during a set (owner, November 24, 2026). Same checks as configure; travel and rep target stay, and the pull moves there at the ramp.
   bool adjust(const Profile& p) {
     if(state!=State::Running||homing||letGo||!std::isfinite(p.targetLb)||p.targetLb<0||p.targetLb>forceLimitLb()||
-      !std::isfinite(p.intensityPercent)||p.intensityPercent<0||p.intensityPercent>100||
+      !p.curve.valid()||!std::isfinite(p.intensityPercent)||p.intensityPercent<0||p.intensityPercent>100||
       p.travelM!=profile.travelM||p.repTarget!=profile.repTarget) return false;
     profile=p; return true;
   }
@@ -431,13 +450,16 @@ public:
     returning=reverse;peakVelocityMps=std::max(peakVelocityMps,std::fabs(velocityMps));
     if(profile.repTarget&&reps>=profile.repTarget){stop();return {};}
     Mode m=returning&&!profile.sameReturn?profile.returnMode:profile.mode;
-    float desired=externalForceN>=0?externalForceN/NEWTONS_PER_LB:
-      profile.targetLb*multiplier(m,rangeShare(),returning,modePercent(m));
+    float factor = multiplier(m,rangeShare(),returning,modePercent(m));
+    if (m == Mode::Custom) factor = 1 + rangeBlend*(profile.curve.factor(rangeShare())-1);
+    // Keep a light return tension. Maximum resistance at 1 m/s outward.
+    if (m == Mode::Damper) factor = .1f + .9f*std::clamp(velocityMps,0.f,1.f);
+    float desired=externalForceN>=0?externalForceN/NEWTONS_PER_LB:profile.targetLb*factor;
     const bool quick=externalForceN<0&&limits.quickLbPerSecond>0;
     if(quick){
       const float step=rampLb*dt;
       levelLb+=std::max(-step,std::min(step,profile.targetLb-levelLb));
-      desired=levelLb*multiplier(m,rangeShare(),returning,modePercent(m));
+      desired=levelLb*factor;
     }
     desired=std::min(forceLimitLb(),desired);
     // Passive resistance still reels inward. Unload at the physical retracted end.

@@ -228,14 +228,20 @@ private:
     c.round({x, y, w, 4}, 2, PANEL); c.round({x, y, std::max(4, int(w * std::min(1.f, look.heat / .65f))), 4}, 2, ACCENT);
   }
   void drawHome(Canvas& c, uint32_t ms) {
-    drawPage = Page::Home; char b[32];
+    drawPage = Page::Home; char b[48];
     face(c, ModeChip, PANEL, EDGE); c.label(BODY, rect(ModeChip, drawPage), modeName(saved.mode), WHITE);
     if (row()) snprintf(b, sizeof b, "Drag %d", saved.drag); else if (saved.reps) snprintf(b, sizeof b, "%d reps", saved.reps); else snprintf(b, sizeof b, "No rep limit");
     face(c, OptionsChip, PANEL, EDGE); c.label(BODY, rect(OptionsChip, drawPage), b, WHITE);
     sign(c, Less, false); sign(c, More, true);
+    const unsigned rest = look.cooldownSeconds();
+    const bool compact = saved.kg >= 100 || rest;
     if (row()) { bigNumber(c, NUMBER, 160, 136, saved.gear, "", WHITE); c.middle(SMALL, 160, 70, "Gear", SOFT); }
-    else bigNumber(c, saved.kg >= 100 ? NUMBER : HUGE_, 160, saved.kg >= 100 ? 136 : 148, int(std::lround(saved.kg)), saved.kg >= 100 ? "kg" : "", WHITE);
+    else bigNumber(c, compact ? NUMBER : HUGE_, 160, compact ? 136 : 148, int(std::lround(saved.kg)), compact ? "kg" : "", WHITE);
     const char* line = look.refused[0] ? words(look.refused) : needsZero() ? "Hold the rope still, then find zero" : row() ? "" : saved.kg >= 100 ? "" : "kg";
+    if (rest && (!look.refused[0] || !strcmp(look.refused, "motor_needs_rest"))) {
+      snprintf(b, sizeof b, "Go lighter or rest about %u:%02u", rest / 60, rest % 60);
+      line = b;
+    }
     c.middle(SMALL, 160, 169, line, look.refused[0] ? ACCENT : SOFT);
     if (!row()) for (int i = 0; i < 3; i++) {
       const Id id = Id(Preset0 + i); const Rect r = rect(id, drawPage); const bool same = std::lround(saved.preset[i]) == std::lround(saved.kg);
@@ -265,9 +271,16 @@ private:
   void drawSet(Canvas& c, uint32_t ms) {
     drawPage = Page::Set; char b[32]; (void)ms;
     const char* line = look.is(Look::Easing) ? "Easing off" : look.is(Look::LetGo) ? "Handle released, reeling in" : look.refused[0] ? words(look.refused)
-      : look.is(Look::Gate) ? "Pull out to pick up the new weight" : look.is(Look::Eased) ? "Motor hot: weight eased" : look.is(Look::Learning) ? "First rep: measuring your range" : modeName(look.mode);
+      : look.is(Look::Gate) ? "Pull out to pick up the new weight" : look.is(Look::Eased) ? "Motor hot: weight eased" : look.is(Look::Learning) ? "First rep: measuring your range" : look.is(Look::Custom) ? "Custom" : look.is(Look::Damper) ? "Damper" : modeName(look.mode);
     const bool loud = look.flags & (Look::LetGo | Look::Gate | Look::Eased) || look.refused[0];
-    c.text(SMALL, 10, 22, line, loud ? ACCENT : SOFT); if (!loud) heatBar(c, 226, 14, 72);
+    c.text(SMALL, 10, 22, line, loud ? ACCENT : SOFT);
+    if (!loud && !look.is(Look::Learning)) {
+      const unsigned rest = look.cooldownSeconds();
+      if (rest) {
+        snprintf(b, sizeof b, "Rest %u:%02u", rest / 60, rest % 60);
+        c.middle(SMALL, 250, 22, b, ACCENT);
+      } else heatBar(c, 226, 14, 72);
+    }
     if (rowSet()) {
       bigNumber(c, NUMBER, 82, 112, int(std::lround(look.watts)), "", WHITE); bigNumber(c, NUMBER, 228, 112, int(std::lround(look.spm)), "", WHITE);
       c.middle(SMALL, 82, 146, "Watts", SOFT); c.middle(SMALL, 228, 146, "Strokes a minute", SOFT);

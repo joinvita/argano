@@ -18,6 +18,9 @@ struct Sim : Hal {
   uint32_t replyDelayUs = 0;
   double brakeScale = 1, driveC = 30;
   bool noMotorRegister = false;
+  int dropTorqueReplies = 0, corruptTorqueReplies = 0;
+  bool traceTorque = false;
+  std::vector<std::pair<uint32_t,int16_t>> writes;
   int loseReplyReg = -1;   // apply the request but discard its reply
   int rejectReg = -1;   // reply with a Modbus exception only for this register
   bool dead = false, estop = true, stuckOn = false, storedTorque = false, fault = false; uint32_t lastEdge = 0; bool pumped = false;
@@ -32,6 +35,7 @@ struct Sim : Hal {
     if (dead) return;
     CHECK(n == 8 && modbusCrc(d, 6) == (d[6] | d[7] << 8));
     const uint16_t a = d[2] << 8 | d[3], w = d[4] << 8 | d[5]; std::vector<uint8_t> r;
+    if (a == 0x0341 && traceTorque) writes.emplace_back(us, int16_t(w));
     if (a == rejectReg || (noMotorRegister && d[1] == 3 && a <= 0x4031 && a + w > 0x4031)) r = {d[0], uint8_t(d[1] | 0x80), 3};
     else if (d[1] == 6) { reg[a] = w; if (a == 0x0341 && w && reg[0x0A05]) storedTorque = true; r.assign(d, d + 6); }
     else {
@@ -41,8 +45,10 @@ struct Sim : Hal {
       reg[0x410A] = fault ? 3 : on() ? 2 : 1;
       r = {d[0], 3, uint8_t(2 * w)}; for (int i = 0; i < w; i++) { r.push_back(reg[a + i] >> 8); r.push_back(uint8_t(reg[a + i])); }
     }
+    if (a == 0x0341 && dropTorqueReplies) { --dropTorqueReplies; return; }
     if (a == loseReplyReg) return;
     const uint16_t crc = modbusCrc(r.data(), r.size()); r.push_back(uint8_t(crc)); r.push_back(crc >> 8);
+    if (a == 0x0341 && corruptTorqueReplies) { --corruptTorqueReplies; r.back() ^= 1; }
     uint32_t t = us + 695 + 1000 + replyDelayUs; for (uint8_t b : r) { t += 87; line.push_back({t, b}); }
   }
   double pullN() const { return -sign * torqueNow / 1000 * config::MOTOR_RATED_NM * G / R; }   // + = reeling in
@@ -183,10 +189,58 @@ static void pullStaysNearExit() {   // the falling speed limit must not cut the 
   Rig r; r.ready(40); r.hold(-.45); double least = 1e9; while (r.s.x > .08) { r.run(.001); if (r.s.x < .4) least = std::min(least, r.s.pullN()); }
   CHECK(kgOf(least) > 36); r.hold(.45); r.run(.6); r.hold(0); r.run(1); CHECK(fabs(kgOf(r.s.pullN()) - 40) < 1); CHECK(r.m.core.letGoCount == 0);
 }
+static void oneTorqueRetry() {
+  for (int sign : {1,-1}) for (bool corrupt : {true,false}) {
+    auto l = config::limits(); l.payoutSign = sign;
+    Rig r(sign,l); r.ready(100); r.s.traceTorque = true;
+    if (corrupt) r.s.corruptTorqueReplies = 1; else r.s.dropTorqueReplies = 1;
+    double least = 1e6;
+    for (int i=0;i<200;++i) { r.run(.001); least = std::min(least,r.s.pullN()); }
+    CHECK(kgOf(least)>99 && r.m.core.active() && !r.m.core.fault);
+    CHECK(r.m.drive.busErrors==1 && r.s.writes.size()>=2);
+    if (r.s.writes.size()<2) continue;
+    const auto gap = r.s.writes[1].first - r.s.writes[0].first;
+    CHECK(gap == (corrupt ? 5000u : 23000u));
+    CHECK(r.s.writes[1].second==r.s.writes[0].second);
+    r.s.dropTorqueReplies = 1; r.run(.1); CHECK(r.m.core.active() && r.m.drive.busErrors==2);
+  }
+}
+static void retryExhausted() {
+  Rig r; r.ready(100); r.s.traceTorque = true; r.s.dropTorqueReplies = 2;
+  for (int i=0;i<100 && !r.m.core.fault;++i) r.run(.001);
+  CHECK(r.m.core.fault && !strcmp(r.m.core.fault,"torque_write_failed"));
+  CHECK(r.m.drive.busErrors==2 && r.s.writes.size()==2);
+  if (!r.s.writes.empty()) CHECK(r.s.us-r.s.writes.front().first==44000u);
+  r.run(.15); CHECK(!r.s.on() && r.s.pullN()==0 && r.m.drive.torqueIsZero());
+  for (size_t i=2;i<r.s.writes.size();++i) CHECK(r.s.writes[i].second==0);
+}
+static void stopDuringRetry() {
+  for (bool emergency : {false,true}) {
+    Rig r; r.ready(100); r.s.traceTorque=true; r.s.dropTorqueReplies=1;
+    for (int i=0;i<50 && !r.m.drive.busErrors;++i) r.run(.001);
+    CHECK(r.m.drive.busErrors==1 && !r.m.core.fault);
+    if (emergency) r.s.estop=false; else r.op(Command::Op::Stop);
+    r.run(.01); CHECK(r.s.writes.size()==2);
+    if (r.s.writes.size()!=2) continue;
+    CHECK(std::abs(r.s.writes[1].second)<std::abs(r.s.writes[0].second));
+    if (emergency) CHECK(!r.s.on() && r.s.writes[1].second==0 && r.m.core.fault);
+    else CHECK(r.m.isEasing() && !r.m.core.fault && kgOf(r.s.pullN())>90);
+    r.run(1); CHECK(!r.s.on() && r.s.pullN()==0);
+  }
+}
+static void releaseDuringRetry() {
+  for (double out : {.1,.2,.5}) {
+    Rig r; r.zero(); r.start(100); r.run(.3); r.hold(.25); r.run(out/.25); r.hold(0); r.run(12);
+    r.s.dropTorqueReplies=1; r.s.hit=0; r.s.held=false; r.run(4);
+    CHECK(r.m.drive.busErrors==1 && !r.m.core.fault);
+    CHECK(r.s.hit>0 && r.s.hit<.45);
+  }
+}
 static void torqueWriteRejected() {
-  Rig r; r.ready(40); r.s.rejectReg = 0x0341;
+  Rig r; r.ready(40); r.s.traceTorque=true; r.s.rejectReg = 0x0341;
   Command c; c.op = Command::Op::Weight; c.kg = 5; r.send(c); r.run(.2);
   CHECK(r.m.drive.busErrors > 0); CHECK(r.m.core.fault); CHECK(!r.s.on()); CHECK(r.s.pullN() == 0);
+  CHECK(r.s.writes.size()>=2 && r.s.writes[1].second==0);
   r.op(Command::Op::Reset); CHECK(r.m.core.fault);   // old nonzero torque still in the drive
   r.s.rejectReg = -1; r.run(.3); CHECK(r.s.reg[0x0341] == 0); CHECK(r.m.core.fault);
   r.op(Command::Op::Reset); CHECK(!r.m.core.fault); CHECK(!r.m.core.referenced);
@@ -301,6 +355,16 @@ static void travelReserve() {
   }
 }
 static void restartProtection() {
+  CHECK(config::cooldownSeconds(config::HEAT_START) == 0);
+  CHECK(config::cooldownSeconds(config::HEAT_START + .001f) == 1);
+  Rig idle;
+  CHECK(idle.m.status().cooldownS == 156 && lookOf(idle.m.status()).cooldownSeconds() == 156);
+  idle.run(60);
+  CHECK(idle.m.status().cooldownS >= 96 && idle.m.status().cooldownS <= 97);
+  idle.run(98);
+  CHECK(!idle.m.status().cooldownS && !lookOf(idle.m.status()).is(screen::Look::Cooling));
+  Rig limited(1, config::limits(false));
+  CHECK(!limited.m.status().cooldownS);
   Rig r; r.run(3); r.op(Command::Op::FindZero); r.run(14);
   CHECK(r.m.core.referenced); r.start(100);
   CHECK(!r.m.core.active() && r.m.status().refused && !strcmp(r.m.status().refused, "motor_needs_rest"));
@@ -323,7 +387,7 @@ static void restartProtection() {
   light.start(10); light.run(.3); light.hold(.3); light.run(1); light.hold(0); light.run(180);
   CHECK(light.m.core.active() && light.m.core.thermalLb == light.m.core.forceLimitLb());
   Rig disconnected; disconnected.s.dead = true; disconnected.run(170);
-  CHECK(disconnected.m.status().heat > .95f);
+  CHECK(disconnected.m.status().heat > .95f && disconnected.m.status().cooldownS == 156);
 }
 static void variableThermalLimit() {
   using Mode = kinetiq::Mode;
@@ -377,9 +441,10 @@ static void setFromTheScreen() {
 }
 static void modesFollowYourRange() {   // stand 0.5 m out, reps of 0.5 m: at the bottom the set weight, at the top the full effect
   struct Want { kinetiq::Mode m; float out, top, back, bottom; };
-  for (const Want w : {Want{kinetiq::Mode::Chain, 45, 50, 45, 40}, Want{kinetiq::Mode::ReverseChain, 35, 30, 35, 40}, Want{kinetiq::Mode::Eccentric, 40, 40, 50, 50}})
+  for (const Want w : {Want{kinetiq::Mode::Chain, 45, 50, 45, 40}, Want{kinetiq::Mode::Band, 42.18f, 50, 42.18f, 40},
+                       Want{kinetiq::Mode::Custom, 36, 44, 36, 40}, Want{kinetiq::Mode::ReverseChain, 35, 30, 35, 40}, Want{kinetiq::Mode::Eccentric, 40, 40, 50, 50}})
   for (bool walk : {false, true}) {       // start pressed there, or at the machine before walking out
-    Rig r; r.zero(); Command c; c.op = Command::Op::Start; c.kg = 40; c.percent = 25; c.mode = w.m;
+    Rig r; r.zero(); Command c; c.op = Command::Op::Start; c.kg = 40; c.percent = 25; c.mode = w.m; c.curve = {{100,95,90,100,110}};
     if (!walk) { r.hold(.5); r.run(1); r.hold(0); r.run(.5); }
     r.send(c); r.run(.3); if (walk) { r.hold(.5); r.run(1); } r.hold(0); r.run(8);
     CHECK(r.m.status().learning == (w.m != kinetiq::Mode::Eccentric));
@@ -392,7 +457,72 @@ static void modesFollowYourRange() {   // stand 0.5 m out, reps of 0.5 m: at the
     CHECK(!r.m.status().learning); CHECK(r.m.status().reps == 3); CHECK(!r.m.core.fault); CHECK(r.m.core.letGoCount == 0); CHECK(kgOf(jump) < 1.5);
   }
 }
+static void customCurve() {
+  using namespace kinetiq;
+  Mode m; CHECK(parseMode("custom",m) && m == Mode::Custom);
+  Curve curve{{20,60,200,90,30}};
+  CHECK(curve.valid() && fabs(curve.factor(.125f)-.4f)<.001 && curve.factor(.5f)==2);
+  Rig r; r.run(3); r.op(Command::Op::FindZero); r.run(14);
+  Command c; c.op=Command::Op::Start; c.kg=40; c.mode=m; c.curve=curve; r.send(c);
+  CHECK(!r.m.core.active() && !strcmp(r.m.status().refused,"motor_needs_rest"));
+  for (int bad : {19,201}) {
+    c.curve.point[2]=bad; r.send(c);
+    CHECK(!r.m.core.active() && !strcmp(r.m.status().refused,"bad_setting"));
+  }
+  c.curve=curve; c.kg=20; r.send(c); r.run(.4);
+  CHECK(r.m.status().learning && lookOf(r.m.status()).is(screen::Look::Custom));
+  c.op=Command::Op::Weight; c.kg=40; r.send(c);
+  CHECK(r.m.status().refused && !strcmp(r.m.status().refused,"motor_needs_rest"));
+}
+static void damper() {
+  Rig r; r.zero(); Command c; c.op=Command::Op::Start; c.kg=20;
+  CHECK(kinetiq::parseMode("damper",c.mode)); r.send(c); r.run(.4);
+  r.hold(.2); r.run(2); r.hold(0); r.run(4);
+  CHECK(lookOf(r.m.status()).is(screen::Look::Damper));
+  CHECK(fabs(r.m.status().kg-2)<.3);
+  r.hold(.5); r.run(.7); CHECK(fabs(r.m.status().kg-11)<.4);
+  r.hold(1.2); r.run(.45); CHECK(fabs(r.m.status().kg-20)<.4);
+  r.hold(-.25); r.run(.7); CHECK(fabs(r.m.status().kg-2)<.3);
+  CHECK(!r.m.core.fault); r.op(Command::Op::Stop); r.run(1); CHECK(!r.s.on());
+}
+static void newModeRelease() {
+  using M = kinetiq::Mode;
+  for (auto mode : {M::Custom,M::Damper}) {
+    Rig r; r.zero(); Command c; c.op=Command::Op::Start; c.kg=20; c.mode=mode;
+    c.curve={{100,130,160,180,200}}; r.send(c); r.run(.4);
+    r.hold(.5); r.run(1); r.hold(-.5); r.run(.9); r.hold(.5); r.run(1); r.hold(0); r.run(5);
+    CHECK(r.m.status().reps==1 && r.m.core.active());
+    const auto look = lookOf(r.m.status()); char line[screen::MAX_LINE];
+    int n = screen::write(line,look); screen::Reader reader; screen::Look decoded;
+    for (int i=0;i<n;++i) reader.feed(line[i]);
+    CHECK(n>0 && reader.parse(decoded) && decoded.running() && decoded.mode==0);
+    CHECK(decoded.is(mode==M::Custom ? screen::Look::Custom : screen::Look::Damper));
+    Record log; log.id=1; log.mode=r.m.status().mode; char csv[192]; CHECK(log.valid()); log.csv(csv);
+    CHECK(strstr(csv,mode==M::Custom ? ",custom," : ",damper,"));
+    r.s.hit=0; r.s.held=false; r.run(4);
+    CHECK(r.s.hit>0 && r.s.hit<.45 && !r.m.core.fault);
+  }
+}
+static void repAnalytics() {
+  Rig r; r.zero(); r.hold(.5); r.run(1); r.hold(0); r.run(.5); r.start(20); r.run(6);
+  for (float v : {.5f,.25f}) {
+    r.hold(v); r.run(.5/v); r.hold(-.5); r.run(1); r.hold(0); r.run(.2);
+    const auto stats = r.m.status().lastRep;
+    printf("  rep %.2f %.2f %.2f %.2f\n",stats.rangeM,stats.speed,stats.watts,stats.loss);
+    CHECK(fabs(stats.rangeM-.5)<.03 && fabs(stats.speed-v)<.02);
+    CHECK(fabs(stats.watts-20*9.80665*v)<3);
+    CHECK(fabs(stats.loss-(v==.5f?0:50))<2);
+  }
+  CHECK(r.m.status().reps==2); r.op(Command::Op::Stop); r.run(1);
+  CHECK(r.m.status().lastRep.speed>0); r.start(15); CHECK(!r.m.status().lastRep.speed && !r.m.status().reps);
+}
 static void repsAfterWalkingOut() {
+  Rig r; r.ready(20); r.hold(.5); r.run(1); r.hold(-.5); r.run(1);
+  r.hold(.75); r.run(.22);
+  CHECK(r.m.status().reps==1 && fabs(r.m.status().lastRep.speed-.5)<.02);
+  CHECK(fabs(r.m.status().lastRep.rangeM-.5)<.03);
+  r.run(.45); r.hold(-.5); r.run(1);
+  CHECK(r.m.status().reps==2 && fabs(r.m.status().lastRep.speed-.75)<.02);
   RepCounter c; c.start(0); double x = 0; const auto go = [&](double to) { while (fabs(to - x) > .004) { x += to > x ? .005 : -.005; c.step(float(x)); } };
   go(.6); for (int i = 0; i < 5; i++) { go(1.1); go(.6); } CHECK(c.reps == 5); CHECK(fabs(c.bottom - .6) < .02 && fabs(c.top - 1.1) < .02);
   go(1.1); go(1.0); go(1.1); go(.95); go(1.1); go(.6); CHECK(c.reps == 6);     // small bounces at the top are not reps
@@ -401,9 +531,11 @@ int main() {
 #define RUN(f) printf("%s\n", #f); f()
   RUN(historyEvents); RUN(travelReserve); RUN(restartProtection); RUN(variableThermalLimit); RUN(boot); RUN(stuckEnable); RUN(lockedBuild); RUN(needsZero); RUN(findZero); RUN(rightWeight); RUN(reps); RUN(repTargetEndsSet); RUN(slamHomeEndsSet); RUN(letGo); RUN(stopEases); RUN(faultEases);
   RUN(boardHangs); RUN(busLost); RUN(emergencyStop); RUN(driveFault); RUN(phoneLost); RUN(heavierNeedsPull); RUN(rowing); RUN(otherDirection); RUN(busRate);
+  RUN(oneTorqueRetry); RUN(retryExhausted); RUN(stopDuringRetry); RUN(releaseDuringRetry);
   RUN(torqueWriteRejected); RUN(torqueReplyLostWhileEasing); RUN(stopNearExit); RUN(reelLimitRejected); RUN(motionFeedbackLost); RUN(hotWeightIncrease);
   RUN(missingMotorTemperature); RUN(moderateOverload); RUN(delayedRelease);
   RUN(hundredKilosLasts); RUN(heavyStopEases); RUN(fiveHeavyReps);
+  RUN(customCurve); RUN(damper); RUN(newModeRelease); RUN(repAnalytics);
   RUN(letGoArrivesSlowly); RUN(pullStaysNearExit); RUN(answersLast); RUN(setFromTheScreen); RUN(modesFollowYourRange); RUN(repsAfterWalkingOut);
   if (failed) printf("\n%d CHECKS FAILED\n", failed); else printf("\nall passed\n");
   return failed != 0;

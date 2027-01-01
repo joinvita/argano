@@ -3,6 +3,7 @@
 #pragma once
 #include "a6_drive.h"
 #include "rep_counter.h"
+#include "rep_stats.h"
 #include "row_mode.h"
 #include "weight_gate.h"
 
@@ -14,6 +15,7 @@ struct Hal : SerialPort {
 struct Command {
   enum class Op : uint8_t { Stop, FindZero, Start, Weight, Reset, Seen } op = Op::Seen;
   float kg = 0, percent = 25;
+  kinetiq::Curve curve;
   kinetiq::Mode mode = kinetiq::Mode::Standard;
   bool row = false; uint8_t gear = 5, drag = 3; uint16_t reps = 0;
 };
@@ -21,6 +23,9 @@ struct Command {
 struct Status {
   const char* state = ""; const char* problem = nullptr; const char* refused = nullptr;
   bool referenced = false, homing = false, rowing = false, letGo = false, gate = false, eased = false, learning = false;   // learning: the first rep is measuring your range
+  RepStats lastRep;
+  uint32_t setId = 0;
+  uint16_t cooldownS = 0;
   float heat = 0, kg = 0, targetKg = 0, maxKg = 0, posM = 0, mps = 0, watts = 0, spm = 0, volts = 0, driveC = 0, motorC = 0, loadPercent = 0;
   int32_t counts = 0; uint32_t reps = 0, busErrors = 0;
   uint8_t mode = 0, gear = 5; uint16_t repTarget = 0; bool running = false;   // what the current set was started with
@@ -47,14 +52,15 @@ public:
         rowing = false; return;
       case Op::Weight:
         if (core.state != kinetiq::State::Running || core.homing || rowing || !okKg(c.kg)) { refused = "not_in_a_set_or_too_heavy"; return; }
-        if (c.kg > gate.level && needsRest(c.kg, core.profile.mode, core.profile.intensityPercent)) { refused = "motor_needs_rest"; return; }
+        if (c.kg > gate.level && needsRest(c.kg, core.profile)) { refused = "motor_needs_rest"; return; }
         gate.request(c.kg, core.positionM); if (!gate.pending) setLevel(gate.level); return;
       case Op::Start: {
         if (easing || core.active()) { refused = "busy"; return; }
         if (c.row ? (c.gear < 1 || c.gear > 10 || c.drag < 1 || c.drag > 10) : !okKg(c.kg)) { refused = "bad_setting"; return; }
-        if (!c.row && needsRest(c.kg, c.mode, c.percent)) { refused = "motor_needs_rest"; return; }
         kinetiq::Profile p; p.targetLb = c.row ? 0 : c.kg * config::KG_TO_LB; p.mode = c.mode;
-        p.intensityPercent = c.percent; p.repTarget = 0;
+        p.intensityPercent = c.percent; p.repTarget = 0; p.curve = c.curve;
+        if (!p.curve.valid()) { refused = "bad_setting"; return; }
+        if (!c.row && needsRest(c.kg, p)) { refused = "motor_needs_rest"; return; }
         if (!core.configure(p)) { refused = "bad_setting"; return; }
         // Checked here first: the core turns a refused start into a fault, which is right for a fault and harsh for "find zero first".
         if (const char* no = why(ms)) { refused = no; return; }
@@ -64,6 +70,7 @@ public:
         core.thermalLb = core.forceLimitLb();
         if (heat > config::HEAT_START) core.thermalLb = std::min(core.thermalLb, lastingKg() * config::KG_TO_LB);
         core.rampLb = std::max(10.f, c.kg * config::KG_TO_LB / 8);   // lb/s: any weight is there within 8 s
+        ++setId; tracker = {};
         counter.start(ropeM()); core.rangeLowM = core.rangeHighM = core.rangeBlend = 0; repTarget = c.row ? 0 : c.reps; return;
       }
     }
@@ -122,6 +129,7 @@ public:
     }
     wasActive = core.active();
     drive.command(torque, reel, easing || (core.active() && !core.homing && !wasHoming));
+    drive.serviceRetry(us, (core.active() || easing) && !core.fault && hal.stopClosed());
     if ((core.active() || easing || drive.wantsPump()) && hal.stopClosed()) hal.pumpEdge();
   }
 
@@ -132,8 +140,10 @@ public:
     if (!s.problem) s.problem = drive.problem ? drive.problem : core.limits.valid() ? nullptr : "locked_see_commissioning";
     s.refused = refused; s.referenced = core.referenced; s.homing = core.homing; s.rowing = rowing; s.letGo = core.letGo; s.gate = gate.pending;
     s.kg = core.forceLb / config::KG_TO_LB; s.targetKg = std::min(gate.target, capKg); s.heat = heat; s.eased = capKg < 1e5f; s.maxKg = core.limits.valid() ? core.forceLimitLb() / config::KG_TO_LB : 0;
+    if (s.maxKg > lastingKg()) s.cooldownS = config::cooldownSeconds(heat);
     s.posM = core.referenced ? core.positionM : 0; s.mps = core.velocityMps; s.watts = row.watts; s.spm = row.strokesPerMinute;
     s.volts = f.voltage; s.driveC = f.fetC; s.motorC = f.motorC; s.loadPercent = drive.loadPercent;
+    s.setId = setId; s.lastRep = tracker.last;
     s.counts = drive.counts; s.reps = counter.reps; s.busErrors = drive.busErrors;
     s.mode = rowing ? 5 : uint8_t(core.profile.mode) /* 5 = rowing, as in screen_link.h */; s.gear = row.gear; s.repTarget = repTarget; s.running = core.state == kinetiq::State::Running;
     s.learning = s.running && !core.homing && !rowing && followsRange() && !counter.reps;
@@ -169,9 +179,8 @@ private:
   void setLevel(float kg) { auto p = core.profile; p.targetLb = std::min(std::min(kg, capKg) * config::KG_TO_LB, core.forceLimitLb()); core.adjust(p); }
   // The weight the motor can hold for as long as you like, with 10% to spare.
   static float lastingKg() { return config::MOTOR_RATED_NM * config::GEAR_RATIO / config::DRUM_RADIUS_M / 9.80665f * .9f; }
-  bool needsRest(float kg, kinetiq::Mode mode, float percent) const {
-    using M = kinetiq::Mode;   // constant and reverse chain never pull more than the set weight
-    const float peak = kg * (mode == M::Standard || mode == M::ReverseChain ? 1.f : 1.f + percent / 100.f);
+  bool needsRest(float kg, const kinetiq::Profile& profile) const {
+    const float peak = kg * profile.peakFactor();
     return std::min(peak, core.forceLimitLb() / config::KG_TO_LB) > lastingKg() && heat > config::HEAT_START;
   }
   static float overloadRate(float load) {      // share of the allowed time used per second
@@ -195,7 +204,7 @@ private:
     if (heat <= config::HEAT_START && capKg > lastingKg()) core.thermalLb = core.forceLimitLb();
     if (heat > config::HEAT_STOP && (!recovering || load > 1.f)) core.stop();
     else if (heat > config::HEAT_EASE && capKg > lastingKg() &&
-             needsRest(gate.target, core.profile.mode, core.profile.intensityPercent)) {
+             needsRest(gate.target, core.profile)) {
       capKg = lastingKg();
       core.thermalLb = core.forceLb;
       setLevel(gate.level);
@@ -208,9 +217,12 @@ private:
   }
   float ropeMps() const { return core.feedback.turnsPerSecond * kinetiq::PI2 * config::DRUM_RADIUS_M * core.limits.payoutSign; }
   float ropeM() const { return (core.feedback.turns - core.zeroTurns) * kinetiq::PI2 * config::DRUM_RADIUS_M * core.limits.payoutSign; }
-  bool followsRange() const { using M = kinetiq::Mode; const M m = core.profile.mode; return m == M::Chain || m == M::Band || m == M::ReverseChain; }
+  bool followsRange() const { using M = kinetiq::Mode; const M m = core.profile.mode; return m == M::Chain || m == M::Band || m == M::ReverseChain || m == M::Custom; }
   void endOfSet(uint32_t ms, float dt) {
+    const auto before = counter.reps;
+    if (!rowing && !core.letGo) tracker.sample(ropeM(),ropeMps(),core.forceLb*kinetiq::NEWTONS_PER_LB);
     counter.step(ropeM());
+    if (!rowing && counter.reps != before) tracker.finish(counter.lastRange,ropeM(),core.profile.targetLb/config::KG_TO_LB);
     if (counter.reps) {       // slide to a changed range, so the pull never jumps
       const auto slide = [dt](float& v, float to) { const float d = .3f * dt; v += std::max(-d, std::min(d, to - v)); };
       if (core.rangeBlend == 0) { core.rangeLowM = counter.bottom; core.rangeHighM = counter.top; }
@@ -220,6 +232,7 @@ private:
     homeStill = ropeM() < .05f && std::fabs(ropeMps()) < .02f ? homeStill + dt : 0;
     if (homeStill > 60 || (homeStill > 1 && ms - seenAt > PHONE_LOST_MS)) core.stop();
   }
+  RepTracker tracker; uint32_t setId = 0;
   RepCounter counter; uint16_t repTarget = 0;
   Hal& hal; bool rowing = false, easing = false, started = false, wasActive = false;
   bool recovering = true;

@@ -130,6 +130,22 @@ static void lines() {
   srand(1); for (int i = 0; i < 300000; i++) if (r.feed(rand() & 127)) CHECK(false);
   char odd[] = "$C,2,0,0,0,0,0,0,0"; char w[64]; strcpy(w, odd); n = screen::seal(w, int(strlen(w))); got = false; for (int i = 0; i < n; i++) got |= r.feed(w[i]); CHECK(!got && r.otherVersion);
 }
+static void cooldown() {
+  Rig r; Canvas c(memory.data()); r.ui.draw(c,r.ms); const auto normal = memory;
+  r.look.flags |= Look::Cooling; r.look.heat = 1; r.run(200); r.ui.draw(c,r.ms);
+  CHECK(memory != normal); const auto full = memory; r.shot("cooldown");
+  r.look.heat = .354f; r.run(200); r.ui.draw(c,r.ms);
+  CHECK(memory != full);
+  char b[screen::MAX_LINE]; int n = screen::write(b,r.look);
+  screen::Reader reader; Look out; bool got = false;
+  for (int i=0;i<n;++i) got = reader.feed(b[i]);
+  CHECK(got && reader.parse(out) && out.cooldownSeconds() == 1);
+  r.look.flags &= ~Look::Cooling; r.run(200); r.ui.draw(c,r.ms); CHECK(memory == normal);
+  r.look.flags |= Look::Learning; r.look.mode = 4; r.set(); r.ui.draw(c,r.ms);
+  const auto learning = memory;
+  r.look.flags |= Look::Cooling; r.look.heat = 1; r.run(200); r.ui.draw(c,r.ms);
+  CHECK(memory == learning);
+}
 static void pictures() {   // and no text runs off the glass: the outermost 2 pixels stay black
   Rig r; r.ui.saved.kg = 45; r.ui.saved.preset[1] = 45; r.ui.saved.preset[2] = 80; r.shot("home"); r.press(Ui::ModeChip, 60); r.shot("modes"); r.press(Ui::Id(Ui::Mode0 + 1), 60); r.press(Ui::OptionsChip, 60); r.ui.saved.reps = 10; r.shot("options"); r.press(Ui::Done, 60);
   const Rect g = Ui::rect(Ui::Go, P::Home); r.x = g.cx(); r.y = g.cy(); r.down = true; r.run(400); r.shot("hold"); r.down = false; r.run(30);
@@ -143,6 +159,6 @@ static void pictures() {   // and no text runs off the glass: the outermost 2 pi
 int main(int argc, char** argv) {
   if (argc > 1) folder = argv[1];
 #define RUN(f) printf("%s\n", #f); f()
-  RUN(touchControllers); RUN(weight); RUN(startNeedsHold); RUN(stopIsInstant); RUN(weightInSet); RUN(pages); RUN(dims); RUN(lines); RUN(pictures);
+  RUN(touchControllers); RUN(weight); RUN(startNeedsHold); RUN(stopIsInstant); RUN(weightInSet); RUN(pages); RUN(dims); RUN(lines); RUN(cooldown); RUN(pictures);
   printf(failed ? "\n%d CHECKS FAILED\n" : "\nall passed\n", failed); return failed != 0;
 }

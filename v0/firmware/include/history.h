@@ -7,13 +7,13 @@
 struct Record {
   uint32_t id = 0, endMs = 0, durationMs = 0, reps = 0, errors = 0;
   float peakKg = 0, peakWatts = 0, heat = 0, driveC = 0;
-  uint8_t mode = 6; // 0..5 are the screen modes, 6 = fault outside a set
+  uint8_t mode = 6; // 0..5 are the screen modes, 6 = fault outside a set, 7 custom, 8 damper
   char fault[32] = {};
   static const char* header() {
     return "id,end_uptime_ms,duration_ms,mode,reps,peak_command_kg,peak_watts,overload_pct,drive_C,bus_errors,fault\n";
   }
   bool valid() const {
-    if (!id || mode > 6 || fault[31]) return false;
+    if (!id || mode > 8 || fault[31]) return false;
     for (char c : fault) {
       if (!c) break;
       if (!(c == '_' || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))) return false;
@@ -21,7 +21,7 @@ struct Record {
     return std::isfinite(peakKg) && std::isfinite(peakWatts) && std::isfinite(heat) && std::isfinite(driveC);
   }
   void csv(char (&line)[192]) const {
-    static const char* names[] = {"constant","eccentric","chain","band","reverse-chain","rowing","idle"};
+    static const char* names[] = {"constant","eccentric","chain","band","reverse-chain","rowing","idle","custom","damper"};
     snprintf(line,sizeof line,"%lu,%lu,%lu,%s,%lu,%.1f,%.0f,%.0f,%.1f,%lu,%s\n",
       (unsigned long)id,(unsigned long)endMs,(unsigned long)durationMs,names[mode],
       (unsigned long)reps,peakKg,peakWatts,heat*100,driveC,(unsigned long)errors,fault);
@@ -44,7 +44,7 @@ public:
     if (s.running && !s.homing) {
       if (!active) { current = {}; current.mode = s.mode; start = ms; active = true; }
       current.peakKg = std::max(current.peakKg, s.kg);
-      if (s.rowing) current.peakWatts = std::max(current.peakWatts, s.watts);
+      current.peakWatts = std::max(current.peakWatts, s.rowing ? s.watts : s.lastRep.watts);
       current.reps = s.reps;
       return false;
     }

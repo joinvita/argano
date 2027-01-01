@@ -18,6 +18,18 @@ def rows(name):
 
 
 class Build(unittest.TestCase):
+    def test_hardware_licence(self):
+        root = V0.parent
+        lines = (root / "LICENSE.md").read_text().splitlines()
+        hardware = next(line for line in lines if line.startswith("| Hardware design"))
+        self.assertIn("CERN-OHL-S-2.0", hardware.split("|")[2])
+        covered = {p for pattern in re.findall(r"`([^`]+)`", hardware) for p in root.glob(pattern)}
+        self.assertIn(V0 / "fasteners.csv", covered)
+        for part in (V0 / "preliminary").rglob("*"):
+            if part.suffix in {".step", ".svg"}:
+                self.assertIn(part, covered)
+        self.assertNotIn(V0 / "preliminary/README.md", covered)
+
     def test_stack(self):
         self.assertEqual(engagement(), 11)
         self.assertEqual(check(75, 75, 16), (11, []))

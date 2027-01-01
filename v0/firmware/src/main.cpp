@@ -24,6 +24,8 @@ static WebServer web(80);
 static QueueHandle_t commands;
 static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 static Status latest;
+static constexpr unsigned REP_COUNT = 32;
+static RepStats recent[REP_COUNT];
 
 static void controlTask(void*) {
   TickType_t wake = xTaskGetTickCount();
@@ -33,7 +35,11 @@ static void controlTask(void*) {
     machine.tick(micros(), millis());
     const Status s = machine.status();
     logTick(machine,s,millis());
-    portENTER_CRITICAL(&lock); latest = s; portEXIT_CRITICAL(&lock);
+    portENTER_CRITICAL(&lock);
+    if (!s.rowing && s.reps && (latest.setId != s.setId || latest.reps != s.reps))
+      recent[(s.reps-1)%REP_COUNT] = s.lastRep;
+    latest = s;
+    portEXIT_CRITICAL(&lock);
     vTaskDelayUntil(&wake, pdMS_TO_TICKS(1));
   }
 }
@@ -60,9 +66,9 @@ static void sendStatus() {
   static char b[700];
   snprintf(b, sizeof b,
     "{\"travelLimit\":%.3f,\"state\":\"%s\",\"problem\":\"%s\",\"refused\":\"%s\",\"zero\":%d,\"row\":%d,\"letGo\":%d,\"gate\":%d,\"eased\":%d,\"learn\":%d,\"kg\":%.1f,\"target\":%.1f,\"max\":%.1f,"
-    "\"m\":%.3f,\"mps\":%.2f,\"reps\":%u,\"watts\":%.0f,\"spm\":%.1f,\"volts\":%.0f,\"driveC\":%.0f,\"motorC\":%.0f,\"motorTempFitted\":%d,\"load\":%.0f,\"heat\":%.2f,\"counts\":%ld,\"busErrors\":%u}",
+    "\"m\":%.3f,\"mps\":%.2f,\"reps\":%u,\"watts\":%.0f,\"spm\":%.1f,\"volts\":%.0f,\"driveC\":%.0f,\"motorC\":%.0f,\"motorTempFitted\":%d,\"load\":%.0f,\"heat\":%.2f,\"cooldownS\":%u,\"counts\":%ld,\"busErrors\":%u,\"setId\":%u,\"mode\":%u}",
     config::MAX_TRAVEL_M, s.state, s.problem ? s.problem : "", s.refused ? s.refused : "", s.referenced, s.rowing, s.letGo, s.gate, s.eased, s.learning, s.kg, s.targetKg, s.maxKg,
-    s.posM, s.mps, unsigned(s.reps), s.watts, s.spm, s.volts, s.driveC, s.motorC, config::MOTOR_TEMP_FITTED, s.loadPercent, s.heat, long(s.counts), unsigned(s.busErrors));
+    s.posM, s.mps, unsigned(s.reps), s.watts, s.spm, s.volts, s.driveC, s.motorC, config::MOTOR_TEMP_FITTED, s.loadPercent, s.heat, unsigned(s.cooldownS), long(s.counts), unsigned(s.busErrors), unsigned(s.setId), unsigned(s.mode));
   web.send(200, "application/json", b);
 }
 static void receiveCommand() {
@@ -75,6 +81,15 @@ static void receiveCommand() {
   else if (op == "start") {
     c.op = Command::Op::Start; c.row = web.arg("mode") == "row"; c.kg = web.arg("kg").toFloat();
     if (!c.row && !kinetiq::parseMode(web.arg("mode").c_str(), c.mode)) { web.send(400, "text/plain", "mode"); return; }
+    if (c.mode == kinetiq::Mode::Custom) {
+      for (int i=0;i<5;i++) {
+        const String value = web.arg(String("p")+i);
+        char* end;
+        const long point = strtol(value.c_str(), &end, 10);
+        if (*end || point < 20 || point > 200) { web.send(400,"text/plain","curve"); return; }
+        c.curve.point[i] = uint8_t(point);
+      }
+    }
     if (web.hasArg("percent")) c.percent = web.arg("percent").toFloat();
     c.reps = uint16_t(constrain(web.arg("reps").toInt(), 0L, 100L));
     c.gear = uint8_t(constrain(web.arg("gear").toInt(), 0L, 255L)); c.drag = uint8_t(constrain(web.arg("drag").toInt(), 0L, 255L));
@@ -107,6 +122,24 @@ void setup() {
     web.sendHeader("Cache-Control","no-store");
     web.sendHeader("X-Storage-Error",storageError ? "1" : "0");
     web.send(200,"text/csv",body);
+  });
+  web.on("/reps", HTTP_GET, [] {
+    if (!ours()) return;
+    static RepStats snapshot[REP_COUNT];
+    portENTER_CRITICAL(&lock);
+    const unsigned id = latest.setId, count = latest.rowing ? 0 : latest.reps;
+    memcpy(snapshot,recent,sizeof recent);
+    portEXIT_CRITICAL(&lock);
+    String body = String("{\"setId\":")+id+",\"reps\":[";
+    const unsigned first = count > REP_COUNT ? count-REP_COUNT : 0;
+    for (unsigned i=first;i<count;i++) {
+      const auto& r = snapshot[i%REP_COUNT];
+      char line[112];
+      snprintf(line,sizeof line,"%s[%u,%.3f,%.3f,%.1f,%.1f,%.1f]",i==first?"":",",i+1,r.rangeM,r.speed,r.watts,r.loss,r.baseKg);
+      body += line;
+    }
+    web.sendHeader("Cache-Control","no-store");
+    web.send(200,"application/json",body+"]}");
   });
   web.on("/status", HTTP_GET, sendStatus);
   web.on("/command", HTTP_POST, receiveCommand);

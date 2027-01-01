@@ -29,30 +29,49 @@ public:
   // keepPull: change the limit in mid-set without dropping the pull. Without it, a raised limit waits for zero torque.
   void command(float drumNm, float reelMps, bool keep = false) { wantTorque = drumNm; wantReel = ropeRpm(reelMps); keepPull = keep; }
   bool wantsPump() const { return phase == Phase::SelfTestOn; }
-  bool torqueIsZero() const { return !needZero && sentTorque == 0; }
+  bool torqueIsZero() const { return !needZero && !retryPending && job != Job::RetryTorque && sentTorque == 0; }
   const char* writeFault() const {
     if (reelUnknown) return "reel_limit_write_failed";
     return needZero ? "torque_write_failed" : nullptr;
   }
 
+  // Called after this tick's STOP, fault, feedback and release checks. A retry
+  // may reduce the command, but must never increase it or reverse its sign.
+  void serviceRetry(uint32_t us, bool allowPull) {
+    if (!retryPending || !bus.ready(us)) return;
+    retryPending = false;
+    const int old = int16_t(writing);
+    const int current = allowPull ? int(std::lround(permille(wantTorque))) : 0;
+    const int safe = old > 0 ? std::max(0, std::min(old,current)) : std::min(0, std::max(old,current));
+    job = Job::RetryTorque;
+    writing = uint16_t(safe);
+    bus.write(0x0341, writing, us);
+  }
+
   void poll(uint32_t us, uint32_t ms) {
     const auto r = bus.poll(us);
     if (r == ModbusMaster::Result::Ok) { lastOk = ms; failures = 0; accept(ms); }
-    else if (r == ModbusMaster::Result::Failed) {
+    else if (r != ModbusMaster::Result::None) {
       busErrors++;
+      // Reserve the next RTU slot. No other transaction can reset this budget.
+      if (r == ModbusMaster::Result::Unconfirmed && job == Job::Torque &&
+          phase == Phase::Ready && !needZero && !reelUnknown && keepPull && writing) {
+        retryPending = true;
+        return;
+      }
       // A timeout can mean the write took effect but its reply was lost.
       // Other successful reads cannot prove either actuator register is safe.
-      if (job == Job::Torque || job == Job::ReelLimit) needZero = true;
+      if (job == Job::Torque || job == Job::RetryTorque || job == Job::ReelLimit) needZero = true;
       if (job == Job::ReelLimit) reelUnknown = true;
       if (++failures >= 5) restart("drive_not_answering");
     }
     selfTest(ms);
-    if (bus.ready(us)) next(us);
+    if (!retryPending && bus.ready(us)) next(us);
   }
 
 private:
   struct Setting { uint16_t reg, value; };
-  enum class Job { None, WriteSetting, CheckSetting, CheckCounts, Motion, Position, Status, Power, Temperature, Torque, ReelLimit };
+  enum class Job { None, WriteSetting, CheckSetting, CheckCounts, Motion, Position, Status, Power, Temperature, Torque, RetryTorque, ReelLimit };
   static constexpr int SETTINGS = 17;
 
   Setting setting(int i) const {
@@ -146,7 +165,7 @@ private:
       case Job::Temperature:
         fb.fetC = int16_t(bus.word(0)) / 10.f; fb.motorC = lim.motorThermistor ? int16_t(bus.word(1)) / 10.f : 0; fb.tempAt = ms; fb.seenTemp = true;
         fb.motorThermistorEnabled = fb.motorC > 2 && fb.motorC < 150; fb.thermistorEnableAt = ms; break;
-      case Job::Torque: sentTorque = int16_t(writing); if (!sentTorque) needZero = false; break;
+      case Job::Torque: case Job::RetryTorque: job = Job::None; sentTorque = int16_t(writing); if (!sentTorque) needZero = false; break;
       case Job::ReelLimit: sentReel = writing; reelUnknown = false; break;
       case Job::None: break;
     }
@@ -173,7 +192,7 @@ private:
 
   ModbusMaster bus; kinetiq::Feedback& fb; const kinetiq::Limits& lim;
   Job job = Job::None; int step = 0, turn = 0, failures = 0; unsigned slow = 0;
-  bool needZero = false, reelUnknown = false;
+  bool retryPending = false, needZero = false, reelUnknown = false;
   float wantTorque = 0, dropSeconds = 0; uint16_t wantReel = 0, sentReel = 0, writing = 0; int16_t sentTorque = 0;
   int32_t origin = 0; bool haveOrigin = false, keepPull = false, limitLast = false; uint32_t testAt = 0, lastOk = 0;
 };

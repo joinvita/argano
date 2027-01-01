@@ -8,8 +8,9 @@
 
 class RepCounter {
 public:
+  float lastRange = 0;
   uint32_t reps = 0; float bottom = 0, top = 0;   // bottom, top: of your reps, in metres of rope. The top is averaged, so one short rep changes it by half
-  void start(float pos) { reps = 0; low = high = trough = pos; out = false; bottom = top = 0; }
+  void start(float pos) { reps = 0; lastRange = 0; low = high = trough = pos; out = false; bottom = top = 0; }
   void step(float pos) {
     if (!out) {
       low = std::min(low, pos);
@@ -23,6 +24,6 @@ public:
   }
 private:
   static constexpr float MIN_M = .10f;
-  void done(float from) { top = reps ? (top + high) / 2 : high; bottom = from; reps++; }
+  void done(float from) { lastRange = high - from; top = reps ? (top + high) / 2 : high; bottom = from; reps++; }
   float low = 0, high = 0, trough = 0; bool out = false;
 };

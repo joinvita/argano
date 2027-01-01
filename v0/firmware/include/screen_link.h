@@ -5,6 +5,7 @@
 // A line that is cut, garbled, too long or from another version is dropped, never guessed at.
 #pragma once
 #include "modbus_rtu.h"
+#include "cooldown.h"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -15,11 +16,16 @@ constexpr int VERSION = 1, BAUD = 115200, MAX_LINE = 200;
 constexpr uint8_t ROW = 5;   // modes 0-4 are kinetiq::Mode, 5 is rowing
 
 struct Look {                // what the screen knows about the machine
-  enum : uint16_t { Referenced = 1, Homing = 2, LetGo = 4, Gate = 8, Eased = 16, Running = 32, Easing = 64, Fault = 128, Arming = 256, Learning = 512 };
+  enum : uint16_t { Referenced = 1, Homing = 2, LetGo = 4, Gate = 8, Eased = 16, Running = 32, Easing = 64, Fault = 128, Arming = 256, Learning = 512, Cooling = 1024, Custom = 2048, Damper = 4096 };
   uint16_t flags = 0; uint8_t mode = 0, gear = 5; uint16_t repTarget = 0, reps = 0;
   float kg = 0, targetKg = 0, maxKg = 0, ropeM = 0, mps = 0, watts = 0, spm = 0, heat = 0;
   char problem[32] = "", refused[32] = "";
   bool is(uint16_t f) const { return flags & f; }
+  uint16_t cooldownSeconds() const {
+    if (!is(Cooling)) return 0;
+    const auto seconds = config::cooldownSeconds(heat);
+    return seconds ? seconds : 1;  // Heat can round down to HEAT_START on the wire.
+  }
   bool running() const { return is(Running) && !is(Homing); }
   bool busy() const { return flags & (Running | Homing | Easing | Arming); }
 };
@@ -33,7 +39,7 @@ inline int seal(char* line, int n) {   // adds "*CRC\n"
   return n + snprintf(line + n, 8, "*%04X\n", c);
 }
 inline int write(char (&b)[MAX_LINE], const Look& l) {
-  const int n = snprintf(b, sizeof b - 8, "$S,%d,%u,%u,%u,%u,%u,%.1f,%.1f,%.1f,%.2f,%.2f,%.0f,%.1f,%.2f,%.31s,%.31s", VERSION, l.flags, l.mode, l.gear,
+  const int n = snprintf(b, sizeof b - 8, "$S,%d,%u,%u,%u,%u,%u,%.1f,%.1f,%.1f,%.2f,%.2f,%.0f,%.1f,%.5f,%.31s,%.31s", VERSION, l.flags, l.mode, l.gear,
     l.repTarget, l.reps, l.kg, l.targetKg, l.maxKg, l.ropeM, l.mps, l.watts, l.spm, l.heat, l.problem, l.refused);
   return n < 0 || n >= int(sizeof b) - 8 ? 0 : seal(b, n);
 }

@@ -19,7 +19,7 @@ inline uint16_t modbusCrc(const uint8_t* d, size_t n) {
 
 class ModbusMaster {
 public:
-  enum class Result { None, Ok, Failed };
+  enum class Result { None, Ok, Unconfirmed, Rejected };
   static constexpr uint32_t TIMEOUT_US = 20000, GAP_US = 1750;
   explicit ModbusMaster(SerialPort& p, uint8_t station = 1) : port(p), id(station) {}
 
@@ -37,9 +37,11 @@ public:
       const bool crc = modbusCrc(rx, length - 2) == uint16_t(rx[length - 2] | rx[length - 1] << 8);
       const bool shape = rx[0] == id && rx[1] == tx[1] &&
         (rx[1] == 0x03 ? rx[2] == length - 5 : !memcmp(rx, tx, 6));
-      return finish(us, crc && shape);
+      // Only a missing or damaged frame permits retry. A valid exception or
+      // unexpected echo must never be treated as line noise.
+      return finish(us, !crc ? Result::Unconfirmed : shape ? Result::Ok : Result::Rejected);
     }
-    if (uint32_t(us - startedAt) > TIMEOUT_US) return finish(us, false);
+    if (uint32_t(us - startedAt) > TIMEOUT_US) return finish(us, Result::Unconfirmed);
     return Result::None;
   }
   uint16_t word(int i) const { return uint16_t(rx[3 + 2 * i] << 8 | rx[4 + 2 * i]); }
@@ -53,7 +55,7 @@ private:
     const uint16_t crc = modbusCrc(tx, 6); tx[6] = uint8_t(crc); tx[7] = uint8_t(crc >> 8);
     port.write(tx, 8); busy = true; startedAt = us; length = 0; expected = expect;
   }
-  Result finish(uint32_t us, bool ok) { busy = false; idleSince = us; return ok ? Result::Ok : Result::Failed; }
+  Result finish(uint32_t us, Result result) { busy = false; idleSince = us; return result; }
   SerialPort& port; uint8_t id; bool busy = false;
   uint8_t tx[8] = {}, rx[64] = {}; int length = 0, expected = 0;
   uint32_t startedAt = 0, idleSince = 0;
