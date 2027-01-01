@@ -508,6 +508,24 @@ static void directionalModes() {
     CHECK(fabs(r.m.status().kg-(m==Mode::Mountain?25:15))<.8 && !r.m.core.fault);
   }
 }
+static void steadyHandSteadyLoad() {   // held still at the top, a trembling hand must not shake the load; a real turn must still change it
+  using M = kinetiq::Mode;
+  for (auto m : {M::Eccentric, M::Negative, M::Sled, M::Custom}) {
+    Rig r; r.zero(); r.hold(.5); r.run(1); r.hold(0); r.run(.4);
+    Command c; c.op = Command::Op::Start; c.kg = 40; c.mode = m; c.percent = 50; c.split = m == M::Custom;
+    c.curve = {{150,150,150,150,150}}; c.back = {{50,50,50,50,50}}; r.send(c); r.run(8);
+    for (int i = 0; i < 2; i++) { r.hold(.5); r.run(1); r.hold(-.5); r.run(1); }
+    r.hold(.5); r.run(1); r.hold(0); r.run(2);
+    double lo = 1e9, hi = 0; const double out = m == M::Custom ? 60 : 40;
+    for (int i = 0; i < 3000; i++) {
+      r.hold(.003 * 2 * M_PI * 3 * cos(i * .001 * 2 * M_PI * 3)); r.run(.001);
+      if (i > 500) { const double now = kgOf(r.s.pullN()); lo = std::min(lo, now); hi = std::max(hi, now); }
+    }
+    CHECK(hi - lo < 1); CHECK(fabs(lo - out) < 1.5);
+    r.hold(-.2); r.run(1.5); const double back = m == M::Eccentric ? 60 : m == M::Sled ? 4 : 20;
+    CHECK(fabs(r.m.status().kg - back) < 1); CHECK(!r.m.core.fault && !r.m.core.letGo);
+  }
+}
 static void sportModes() {
   for (const char* sport : {"ski","sled"}) {
     Rig r; r.zero(); Command c; c.op=Command::Op::Start; c.kg=15; c.distanceGoal=1; c.secondsGoal=5;
@@ -588,7 +606,7 @@ int main() {
   RUN(torqueWriteRejected); RUN(torqueReplyLostWhileEasing); RUN(stopNearExit); RUN(reelLimitRejected); RUN(motionFeedbackLost); RUN(hotWeightIncrease);
   RUN(missingMotorTemperature); RUN(moderateOverload); RUN(delayedRelease);
   RUN(hundredKilosLasts); RUN(heavyStopEases); RUN(fiveHeavyReps);
-  RUN(directionalModes); RUN(sportModes); RUN(repThreshold);
+  RUN(directionalModes); RUN(steadyHandSteadyLoad); RUN(sportModes); RUN(repThreshold);
   RUN(customCurve); RUN(damper); RUN(newModeRelease); RUN(repAnalytics);
   RUN(letGoArrivesSlowly); RUN(pullStaysNearExit); RUN(answersLast); RUN(setFromTheScreen); RUN(modesFollowYourRange); RUN(repsAfterWalkingOut);
   if (failed) printf("\n%d CHECKS FAILED\n", failed); else printf("\nall passed\n");

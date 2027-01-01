@@ -121,6 +121,16 @@ async function fetch(url,options){
   run('watchSet(restUntil-64000)');assert.match(el.restClock.textContent,/1:04/);
   run('watchSet(restUntil)');assert.equal(el.restClock.textContent,'');
   assert.equal(JSON.parse(storage.get('argano.journal.v1')).at(-1).rows.length,2);
+  // A page reload in mid-set must not log the set twice.
+  const entries=JSON.parse(storage.get('argano.journal.v1')).length;
+  Object.assign(status,{state:'running',setId:4,elapsed:1000});await run('poll()');await new Promise(r=>setImmediate(r));
+  run('session=null;repKey=""');status.elapsed=1200;await run('poll()');await new Promise(r=>setImmediate(r));
+  status.state='disarmed';await run('poll()');
+  const kept=JSON.parse(storage.get('argano.journal.v1'));
+  assert.equal(kept.length,entries+1);assert.equal(kept.at(-1).rows.length,2);
+  Object.assign(status,{state:'running',setId:5,elapsed:900});await run('poll()');await new Promise(r=>setImmediate(r));
+  status.state='disarmed';await run('poll()');
+  assert.equal(JSON.parse(storage.get('argano.journal.v1')).length,entries+2);
   el.newName.value='Alex';el.addUser.onclick();
   assert.equal(el.saved.children.length,0);assert.equal(el.plans.children.length,0);
   assert.equal(el.past.children.length,0);assert.equal(el.steps.children.length,0);

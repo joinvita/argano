@@ -23,6 +23,7 @@
 - **Manufacturing release.** [14 review drawings](preliminary/) show nominal views, dimensions and proposed fits. Confirm tolerances, material, finish, measured interfaces and loads before ordering.
 - **Drive box.** The [enclosure layout](preliminary/drive_box.svg) reserves space for parts. Cooling, wiring, cable clearance, earthing, mounting and the external resistor guard remain open.
 - **Storage durability.** The controller retains 32 sets and faults. Verify flash writes and power-loss behavior on hardware. [How to export](firmware/README.md#sets-and-faults).
+- **Training data lives in one phone's browser.** Workouts, users and progress are not stored on the machine or shared between phones, except by exporting a workout.
 
 ## By choice
 
@@ -35,6 +36,7 @@ Checked by calculation or simulation before anything was made:
 
 | Problem | Fix |
 |---|---|
+| In modes with a different load on the way back, a trembling hand held still shook the load by about 8 kg | The load changes only after 1 cm the other way |
 | Variable profiles could exceed the thermal ceiling | Check peak demand before starting or increasing, then cap the curve output and compensation during easing |
 | Restarting could remove a rest restriction | Begin at 100% estimated overload and require fresh torque readings for cooling |
 | Lost touch reads could complete a hold | Cancel on a missed sample and require a release before a fresh hold |

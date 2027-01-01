@@ -122,7 +122,7 @@ $('mode').onchange=()=>{
   $('lr').hidden=v==='row';$('lp').hidden=!adjustable.includes(v);
   $('curve').hidden=v!=='custom';$('damping').hidden=v!=='damper';
   $('apex').hidden=v!=='mountain';$('interval').hidden=!['ski','sled'].includes(v);
-  $('sportHint').textContent=v==='ski'?'Flywheel pull capped by the selected weight.':'Selected load outward, 10% on return.';
+  $('sportHint').textContent=v==='ski'?'Flywheel pull, capped by the selected weight. It never goes above about 22 kg.':'Selected load outward, 10% on return.';
   $('percent').max=v==='negative'?80:100;
   $('pn').textContent=({eccentric:'Extra on return %',negative:'Less on return (0–80%)',mountain:'Extra at peak %','reverse-chain':'Less at the top %'})[v]||'Extra at the top %';
   $('lg').hidden=$('ld').hidden=!['row','ski'].includes(v);
@@ -333,7 +333,7 @@ function watchSet(now){
   if(on()&&!session){
     const p=settings();
     session={id:s.setId,name:$('move').value.trim()||$('exercise').value.trim()||modes[s.mode],mode:modes[s.mode],
-      time:now,kg:s.target,reps:0,rows:[],p,owner:athlete};
+      time:now-(s.elapsed||0),kg:s.target,reps:0,rows:[],p,owner:athlete};
     restUntil=0;$('coach').textContent='';repKey='';
   }
   if(session&&session.id===s.setId){
@@ -349,7 +349,12 @@ function watchSet(now){
 }
 function saveSession(entry){
   if(entry.owner!==athlete)return;
-  if(!journal.includes(entry))journal.push(entry);
+  // After a page reload in mid-set, carry on with the same entry instead of logging the set twice.
+  const same=journal.findIndex(x=>x!==entry&&x.id===entry.id&&x.mode===entry.mode&&Math.abs(x.time-entry.time)<5000);
+  if(same>=0){
+    const old=journal[same],first=entry.rows.length?entry.rows[0][0]:Infinity;
+    entry.rows=[...old.rows.filter(r=>r[0]<first),...entry.rows];entry.name=old.name;journal[same]=entry;
+  }else if(!journal.includes(entry))journal.push(entry);
   journal=journal.slice(-100);
   if(!saveData(scoped('journal'),journal))return;
   if($('progress').open)progress();

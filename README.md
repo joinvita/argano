@@ -58,8 +58,8 @@ Starting needs a held press. STOP works the moment you touch it. These pictures 
 ## What it does
 
 - **Up to 100 kg in software.** About 75 kg for as long as you like, 100 kg for sets. Held still, 100 kg eases to about 68 kg after some 30 s to protect the motor.
-- **Resistance modes.** Constant, eccentric (heavier on the way back), chain, band, reverse chain, rowing, custom curves and damper. Chain and band add weight towards the top and reverse chain takes it away, over your own range: the first rep measures it. See [modes](v0/firmware/README.md#modes).
-- **Training tools on the phone.** Save exercise profiles locally, review range, speed, estimated power and speed loss per rep, and simulate assistance without changing the pull.
+- **Resistance modes.** Constant, eccentric (heavier on the way back), chain, band, reverse chain, mountain, lighter return, rowing, ski, sled pull, damper and custom curves, with a separate curve for the way back if you like. Chain and band add weight towards the top and reverse chain takes it away, over your own range: the first rep measures it. See [modes](v0/firmware/README.md#modes).
+- **Training tools on the phone.** Plan workouts with a rest timer, share them as files, keep several users apart, and follow your progress and speed zones. Save exercise profiles locally, review range, speed, estimated power and speed loss per rep, and simulate assistance without changing the pull.
 - **A rope that always leaves from the middle.** The groove in the drum is also the screw that slides it along its shaft, so there is no separate rope guide to drive.
 - **Adjustable position.** It mounts level or upright on a 75 mm rack upright, and the exit turns to follow the pull.
 - **Local control.** Use the screen, or your phone: the machine makes its own Wi-Fi network and serves the page. There is no account, app or cloud.

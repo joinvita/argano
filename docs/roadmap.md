@@ -14,6 +14,7 @@
 | First build, stages 1 to 3 (5 to 45 kg) | After the review |
 | Static load test, then stage 4 (100 kg) | After stage 3 |
 | [Drive box and workshop sheets](../v0/preliminary/) | Preliminary, awaiting measurements and engineering review |
+| Workouts, users, progress and speed zones on the phone; mountain, lighter return, split curves, ski and sled | Implemented and simulated, awaiting hardware |
 | Set and fault history, CSV export | Implemented, awaiting on-device validation |
 
 There are no dates. The version stays at 0 until a machine has been built and load-tested.

@@ -5,6 +5,7 @@
 // chain, band and reverse chain follow rangeLowM..rangeHighM (was 0..travelM), and reverse chain starts at the set weight and gets lighter
 // (was: starts heavier, ends at the set weight);
 // preflight also checks that speed and torque readings are fresh; thermalLb caps the pull after the mode's curve. Added custom curves, Mountain, lighter returns and sport modes.
+// The side of a rep for the load changes after 1 cm of movement (was: speed alone).
 #pragma once
 #include <cmath>
 #include <cstdint>
@@ -393,7 +394,7 @@ public:
     remember();
     if(state==State::Arming) {
       if(now-armedAt>500){trip("arm_timeout");return {};}
-      if(feedback.axisState==8) {state=State::Running;low=high=positionM;returning=false;}
+      if(feedback.axisState==8) {state=State::Running;low=high=sideM=positionM;returning=loadReturning=false;}
       else if(feedback.axisState!=1){trip("unexpected_axis_state");return {};}
       else return {0,true,false};
     }
@@ -476,9 +477,12 @@ public:
     }
     returning=reverse;peakVelocityMps=std::max(peakVelocityMps,std::fabs(velocityMps));
     if(profile.repTarget&&reps>=profile.repTarget){stop();return {};}
+    // CHANGED: the load changes sides only after 1 cm the other way. By speed alone, a trembling hand held still shook the load.
+    if(loadReturning){sideM=std::min(sideM,positionM);if(positionM>sideM+SIDE_M){loadReturning=false;sideM=positionM;}}
+    else{sideM=std::max(sideM,positionM);if(positionM<sideM-SIDE_M){loadReturning=true;sideM=positionM;}}
     Mode m=returning&&!profile.sameReturn?profile.returnMode:profile.mode;
-    float factor = multiplier(m,rangeShare(),returning,modePercent(m));
-    if (m == Mode::Custom || m == Mode::Mountain) factor = profile.shape(rangeShare(),returning,rangeBlend);
+    float factor = multiplier(m,rangeShare(),loadReturning,modePercent(m));
+    if (m == Mode::Custom || m == Mode::Mountain) factor = profile.shape(rangeShare(),loadReturning,rangeBlend);
     // Keep a light return tension. Maximum resistance at 1 m/s outward.
     if (m == Mode::Damper) factor = .1f + .9f*std::clamp(velocityMps,0.f,1.f);
     float desired=externalForceN>=0?externalForceN/NEWTONS_PER_LB:profile.targetLb*factor;
@@ -590,7 +594,9 @@ private:
   uint32_t seenAt[friction::KEEP]={};float seenTurns[friction::KEEP]={};int seenNext=0,seenCount=0;
   float pushedS=0,frictionSum=0,frictionWindowTurns=0,frictionWindowS=0;uint32_t frictionCount=0,frictionSeenAt=0;bool frictionSteady=false;
   uint32_t lastHost=0,armedAt=0,rangeIndex=0,rangeCount=0,lastEncoderAt=0;
-  bool hostSeen=false,returning=false,pulled=false;
+  static constexpr float SIDE_M=.01f;
+  float sideM=0;
+  bool hostSeen=false,returning=false,pulled=false,loadReturning=false;
   float low=0,high=0,ranges[5]={},lastTurns=0,levelLb=0;
   void resetCounters(){reps=rangeIndex=rangeCount=0;averageRepM=peakVelocityMps=0;low=high=positionM;returning=pulled=false;}
 };
