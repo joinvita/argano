@@ -15,7 +15,7 @@ canvas{width:100%;height:120px;border-bottom:1px solid var(--line)}dl{display:gr
 </style><div id="state">Connecting</div><div id="kg">0 <small>kg</small></div><div id="msg" role="alert"></div>
 <div class="row"><button data-d="-5">-5</button><button data-d="-1">-1</button><button data-d="1">+1</button><button data-d="5">+5</button></div>
 <div class="row"><label>Resistance<select id="mode"><option value="standard">Constant<option value="eccentric">Heavier on the way back<option value="chain">Chain<option value="band">Band<option value="reverse-chain">Reverse chain<option value="row">Rowing</select></label>
-<label id="lp">Extra %<input id="percent" type="number" min="0" max="100" value="25"></label><label id="lr">Reps (0 = open)<input id="reps" type="number" min="0" max="100" value="0"></label>
+<label id="lp" hidden><span id="pn"></span><input id="percent" type="number" min="0" max="100" value="25"></label><label id="lr">Reps (0 = open)<input id="reps" type="number" min="0" max="100" value="0"></label>
 <label id="lg" hidden>Gear 1-10<input id="gear" type="number" min="1" max="10" value="5"></label><label id="ld" hidden>Drag 1-10<input id="drag" type="number" min="1" max="10" value="3"></label></div>
 <div class="row"><button id="zero">Find zero</button><button id="reset">Clear fault</button><button id="start" class="go">Start</button></div>
 <canvas id="plot" width="976" height="240" aria-label="Rope position, last 20 seconds"></canvas>
@@ -28,12 +28,12 @@ const say=x=>x?(words[x]||x.replaceAll('_',' ')):'';
 const send=o=>fetch('/command',{method:'POST',headers:H,body:new URLSearchParams(o)}).catch(()=>{$('msg').textContent='Command not sent.'});
 const on=()=>s.state=='running',show=()=>{$('kg').firstChild.nodeValue=(s.row?s.kg:want)+' '};
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{mine=Date.now();want=Math.max(0,Math.min(s.max||5,want+ +b.dataset.d));show();if(on()&&!s.row)send({op:'weight',kg:want})});
-$('mode').onchange=()=>{const r=$('mode').value=='row';$('lp').hidden=$('lr').hidden=r;$('lg').hidden=$('ld').hidden=!r};
+$('mode').onchange=()=>{const v=$('mode').value,r=v=='row';$('lr').hidden=r;$('lp').hidden=r||v=='standard';$('pn').textContent=v=='eccentric'?'Extra on return %':v=='reverse-chain'?'Less at the top %':'Extra at the top %';$('lg').hidden=$('ld').hidden=!r};
 $('zero').onclick=()=>send({op:'zero'});$('reset').onclick=()=>send({op:'reset'});$('stop').onclick=()=>send({op:'stop'});
 $('start').onclick=()=>{mine=Date.now();send({op:'start',kg:want,mode:$('mode').value,percent:$('percent').value||0,reps:$('reps').value||0,gear:$('gear').value||0,drag:$('drag').value||0})};
 function draw(){const c=$('plot'),g=c.getContext('2d'),top=Math.max(1,...pts);g.clearRect(0,0,c.width,c.height);g.strokeStyle=getComputedStyle(document.body).color;g.lineWidth=4;g.beginPath();pts.forEach((p,i)=>g.lineTo(i/99*c.width,c.height-6-p/top*(c.height-12)));g.stroke()}
 async function poll(){try{const r=await fetch('/status',{headers:H,signal:AbortSignal.timeout(1500)});s=await r.json();lost=0;if(on()&&!s.row&&Date.now()-mine>1500)want=s.target;
-if(want>s.max&&s.max)want=s.max;show();$('state').textContent=s.letGo?'Handle released, reeling in':s.gate?'Pull the rope out to pick up the new weight':s.state[0].toUpperCase()+s.state.slice(1);
+if(want>s.max&&s.max)want=s.max;show();$('state').textContent=s.letGo?'Handle released, reeling in':s.gate?'Pull the rope out to pick up the new weight':s.learn?'First rep: measuring your range':s.state[0].toUpperCase()+s.state.slice(1);
 $('msg').textContent=say(s.problem||s.refused)||(s.eased&&on()?'Motor close to its limit: weight eased to '+s.target+' kg.':'');$('start').disabled=s.state!='disarmed'||!s.zero;$('zero').disabled=s.state!='disarmed';$('reset').disabled=s.state!='fault';
 $('r').textContent=s.reps;$('m').textContent=s.zero?s.m.toFixed(2)+' m':'-';$('v').textContent=s.mps.toFixed(2)+' m/s';$('w').textContent=s.row?s.watts+' W, '+s.spm+'/min':'-';$('l').textContent=s.load+' %';$('t').textContent=s.motorC+' / '+s.driveC+' °C';$('b').textContent=s.volts+' V';$('c').textContent=s.counts;$('e').textContent=s.busErrors;
 pts.push(Math.max(0,s.m));if(pts.length>100)pts.shift();draw()}catch(e){if(++lost>2){$('state').textContent='No connection';$('msg').textContent='The set carries on until the rope is home. To stop now, press the red button on the machine.'}}setTimeout(poll,200)}

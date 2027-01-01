@@ -15,7 +15,7 @@ constexpr int VERSION = 1, BAUD = 115200, MAX_LINE = 200;
 constexpr uint8_t ROW = 5;   // modes 0-4 are kinetiq::Mode, 5 is rowing
 
 struct Look {                // what the screen knows about the machine
-  enum : uint16_t { Referenced = 1, Homing = 2, LetGo = 4, Gate = 8, Eased = 16, Running = 32, Easing = 64, Fault = 128, Arming = 256 };
+  enum : uint16_t { Referenced = 1, Homing = 2, LetGo = 4, Gate = 8, Eased = 16, Running = 32, Easing = 64, Fault = 128, Arming = 256, Learning = 512 };
   uint16_t flags = 0; uint8_t mode = 0, gear = 5; uint16_t repTarget = 0, reps = 0;
   float kg = 0, targetKg = 0, maxKg = 0, ropeM = 0, mps = 0, watts = 0, spm = 0, heat = 0;
   char problem[32] = "", refused[32] = "";

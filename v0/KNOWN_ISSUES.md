@@ -41,5 +41,8 @@ Found by calculation on 1 January 2027, before anything was made:
 | A handle dropped close to the exit would hit it at about 1.2 m/s | The drive's speed limit now falls near the exit, and the stop ball is rubber-covered |
 | The recess in the motor plate was 5 mm deep, and the gearbox's round collar is 10 mm long. The gearbox would not have gone on | The plate is 33 mm thick with a 10.5 mm recess |
 | The motor's plugs face up in the old model, where the cover leaves only 12 mm | They now face down, where there are 32 mm |
+| Chain, band and reverse chain worked over the first 80 cm of rope, wherever you stood | They follow your own range, measured in the first rep |
+| Reverse chain started heavier than the weight you set | It starts at that weight and gets lighter |
+| Reps were not counted if you walked out after pressing start | They are |
 | The firmware did not drive the screen | [v0/display](display/) |
 | Messages such as "find zero first" could vanish before the phone showed them | They now stay for 4 seconds |

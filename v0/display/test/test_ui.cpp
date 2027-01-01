@@ -85,6 +85,7 @@ static void pictures() {   // and no text runs off the glass: the outermost 2 pi
   Rig h; h.ui.saved.kg = 100; snprintf(h.look.refused, 32, "motor_needs_rest"); h.run(200); h.shot("home-100");
   Rig z; z.look.flags = 0; z.run(200); z.shot("zero-first"); z.look.flags = Look::Homing | Look::Running; z.run(200); z.shot("finding-zero");
   Rig f; f.look.flags = Look::Fault; snprintf(f.look.problem, 32, "enable_circuit_never_on"); f.run(200); f.shot("fault"); f.run(1500, false); f.shot("no-connection");
+  Rig m; m.ui.saved.mode = 4; m.press(Ui::OptionsChip, 60); m.shot("options-reverse"); m.press(Ui::Done, 60); m.look.mode = 4; m.look.flags |= Look::Learning; m.look.ropeM = .5f; m.ui.saved.kg = 40; m.set(); m.shot("set-first-rep");
   Rig w; w.ui.saved.mode = 5; w.shot("rowing-home"); w.look.mode = 5; w.look.watts = 176; w.look.spm = 27; w.look.ropeM = 1.1f; w.set(); w.shot("rowing");
 }
 int main(int argc, char** argv) {

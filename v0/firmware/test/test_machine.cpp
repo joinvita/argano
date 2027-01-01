@@ -199,12 +199,34 @@ static void setFromTheScreen() {
   r.press(Ui::Stop, .05); r.live(1); CHECK(!r.m.core.active()); CHECK(r.s.pullN() < 1); CHECK(r.page() == Ui::Page::Home);
   r.s.estop = false; r.live(.5); r.press(Ui::Go, 1); CHECK(!r.m.core.active());
 }
+static void modesFollowYourRange() {   // stand 0.5 m out, reps of 0.5 m: at the bottom the set weight, at the top the full effect
+  struct Want { kinetiq::Mode m; float out, top, back, bottom; };
+  for (const Want w : {Want{kinetiq::Mode::Chain, 45, 50, 45, 40}, Want{kinetiq::Mode::ReverseChain, 35, 30, 35, 40}, Want{kinetiq::Mode::Eccentric, 40, 40, 50, 50}})
+  for (bool walk : {false, true}) {       // start pressed there, or at the machine before walking out
+    Rig r; r.zero(); Command c; c.op = Command::Op::Start; c.kg = 40; c.percent = 25; c.mode = w.m;
+    if (!walk) { r.hold(.5); r.run(1); r.hold(0); r.run(.5); }
+    r.send(c); r.run(.3); if (walk) { r.hold(.5); r.run(1); } r.hold(0); r.run(8);
+    CHECK(r.m.status().learning == (w.m != kinetiq::Mode::Eccentric));
+    double last = r.s.pullN(), jump = 0;
+    const auto go = [&](double v, double sec) { r.hold(v); for (int i = 0; i < int(sec * 50); i++) { r.run(.02); jump = std::max(jump, fabs(r.s.pullN() - last)); last = r.s.pullN(); } r.op(Command::Op::Seen); };
+    go(.5, .9); CHECK(fabs(kgOf(r.s.pullN()) - 40) < .6); go(.5, .1); go(-.5, 1);      // first rep: the plain weight on the way out
+    go(.5, 1); go(-.5, 1);
+    go(.5, .5); CHECK(fabs(kgOf(r.s.pullN()) - w.out) < 1.2); go(.5, .5); go(0, .3); CHECK(fabs(kgOf(r.s.pullN()) - w.top) < .8);
+    go(-.5, .5); CHECK(fabs(kgOf(r.s.pullN()) - w.back) < 1.2); go(-.5, .5); CHECK(fabs(kgOf(r.s.pullN()) - w.bottom) < 1.2);
+    CHECK(!r.m.status().learning); CHECK(r.m.status().reps == 3); CHECK(!r.m.core.fault); CHECK(r.m.core.letGoCount == 0); CHECK(kgOf(jump) < 1.5);
+  }
+}
+static void repsAfterWalkingOut() {
+  RepCounter c; c.start(0); double x = 0; const auto go = [&](double to) { while (fabs(to - x) > .004) { x += to > x ? .005 : -.005; c.step(float(x)); } };
+  go(.6); for (int i = 0; i < 5; i++) { go(1.1); go(.6); } CHECK(c.reps == 5); CHECK(fabs(c.bottom - .6) < .02 && fabs(c.top - 1.1) < .02);
+  go(1.1); go(1.0); go(1.1); go(.95); go(1.1); go(.6); CHECK(c.reps == 6);     // small bounces at the top are not reps
+}
 int main() {
 #define RUN(f) printf("%s\n", #f); f()
   RUN(boot); RUN(stuckEnable); RUN(lockedBuild); RUN(needsZero); RUN(findZero); RUN(rightWeight); RUN(reps); RUN(repTargetEndsSet); RUN(slamHomeEndsSet); RUN(letGo); RUN(stopEases); RUN(faultEases);
   RUN(boardHangs); RUN(busLost); RUN(emergencyStop); RUN(driveFault); RUN(phoneLost); RUN(heavierNeedsPull); RUN(rowing); RUN(otherDirection); RUN(busRate);
   RUN(hundredKilosLasts); RUN(heavyStopEases); RUN(fiveHeavyReps);
-  RUN(letGoArrivesSlowly); RUN(pullStaysNearExit); RUN(answersLast); RUN(setFromTheScreen);
+  RUN(letGoArrivesSlowly); RUN(pullStaysNearExit); RUN(answersLast); RUN(setFromTheScreen); RUN(modesFollowYourRange); RUN(repsAfterWalkingOut);
   if (failed) printf("\n%d CHECKS FAILED\n", failed); else printf("\nall passed\n");
   return failed != 0;
 }

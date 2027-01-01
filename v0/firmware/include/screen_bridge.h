@@ -8,7 +8,7 @@ inline screen::Look lookOf(const Status& s) {
   using L = screen::Look; L l;
   const bool fault = !strcmp(s.state, "fault"), arming = !strcmp(s.state, "arming"), easing = !strcmp(s.state, "easing");
   l.flags = uint16_t((s.referenced ? L::Referenced : 0) | (s.homing ? L::Homing : 0) | (s.letGo ? L::LetGo : 0) | (s.gate ? L::Gate : 0) | (s.eased ? L::Eased : 0) |
-    (s.running ? L::Running : 0) | (easing ? L::Easing : 0) | (fault ? L::Fault : 0) | (arming ? L::Arming : 0));
+    (s.running ? L::Running : 0) | (easing ? L::Easing : 0) | (fault ? L::Fault : 0) | (arming ? L::Arming : 0) | (s.learning ? L::Learning : 0));
   l.mode = s.mode; l.gear = s.gear; l.repTarget = s.repTarget; l.reps = uint16_t(s.reps); l.kg = s.kg; l.targetKg = s.targetKg; l.maxKg = s.maxKg;
   l.ropeM = s.posM; l.mps = s.mps; l.watts = s.watts; l.spm = s.spm; l.heat = s.heat;
   snprintf(l.problem, sizeof l.problem, "%s", s.problem ? s.problem : ""); snprintf(l.refused, sizeof l.refused, "%s", s.refused ? s.refused : "");
