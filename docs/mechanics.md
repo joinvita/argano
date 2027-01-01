@@ -11,7 +11,7 @@ The [3D model](../v0/assembly/argano_full_assembly.step) holds every size. This 
 | Gearbox | 5:1, 90 mm, 22 mm shaft, 75 N·m max permissible (21 N·m at 100 kg, 56 N·m at the motor's peak) |
 | Drum | 43 mm outside, grooved 3.5 mm pitch for 3 mm rope, so the rope's middle runs at 21.5 mm. **One layer only** |
 | Drum guide | A fixed bronze nut, 3.6 turns, in the empty groove beside the rope. The drum screws itself sideways through it |
-| Rope on the drum | 2.5 m = 18.5 turns, plus about 2 that never unwind, and a knot in the right flange |
+| Rope on the drum | 2.35 m default trip, about 3.35 nominal turns left at the trip, knot in right flange |
 | Shaft | 20 mm, in its own 6007 and 6203 bearings, so the gearbox does not carry the rope's pull |
 | Rope exit | Turns through 360 degrees in two 6812 bearings; two 32 mm rollers |
 | Mount | 75 x 75 mm upright, four M10 bolts and a 15.5 mm pin in the rack's own hole. The bolts form a square, so it also mounts vertically |
@@ -31,6 +31,7 @@ limit fails. The numbers say how many times stronger a part is than it needs to 
 | Exit bearings, rope pulled 90 degrees sideways | 3.1 | 1.2: below target |
 | Clamp plate, bolts at 25 N·m | 2.7 | 2.7 |
 | Clamp bolts, sideways pull | 41 | 16 |
+| M10 threads, 11 mm nominal engagement | 36.7 | 13.9 |
 | Grip on the upright against sliding | 15 | 5.8 |
 | Rope with a knot, which costs half its strength | 5.1 | 1.9 |
 
@@ -60,9 +61,13 @@ The firmware counts the fraction of an estimated overload allowance used. At or 
 cools in proportion to the unused torque, reaching zero cooling at rated torque. Above rated and through 115%,
 it charges 1/300 per second, using the first available estimate throughout the unknown range. Above 115% it
 interpolates rates between the drive graph points. The cooling time of 240 s at idle remains unmeasured.
-A restart assumes 35% used and can underestimate a hot motor. Do not restart to clear a rest warning.
+Every boot assumes 100% used. Cooling requires recent torque readings. Heavy requests stay locked until
+the estimate falls to 35% or less, about 156 s at zero load. The model cannot establish actual motor temperature.
+During recovery lighter sets are allowed subject to the normal sensor checks. Above 85%, an overload stops them.
+The peak of each resistance curve counts for admission and heavier settings. During thermal easing the ceiling
+falls by up to 12.5 kg/s toward 68 kg and constrains the curve output including friction compensation.
 
-Easing begins at 65%, with a stop above 85%. Run `python3 tools/sizing.py --set-kg 80` for constant-torque
+After initial recovery, heavy sets ease above 65% and stop above 85%. Run `python3 tools/sizing.py --set-kg 80` for constant-torque
 estimates. Starting heat, the ramp, friction, motion and drive feedback all affect elapsed time.
 The 300 s allowance is a firmware assumption, not a measured trip time.
 
@@ -96,7 +101,9 @@ and provide grease and dust protection for the open pair. Verify swivel torque, 
 
 The model starts the drum at 79.1 mm. Its last groove centre is at −102.725 + 27.5 × 3.5 = −6.475 mm
 relative to the drum. That gives about 20.75 turns to the exit at home. Using the assembly's 135.09 mm per
-turn leaves **2.24 nominal turns at 2.5 m**. Only 33 mm more payout would leave exactly two turns.
+turn leaves **3.35 nominal turns at the default 2.35 m trip** and about 183 mm before two turns.
+At the CAD motion endpoint of 2.5 m there are 2.24 turns and just 33 mm before two turns.
+The drawing shows the kinematic range. Set the [software trip](firmware-setup.md#settings) to suit measured travel.
 Actual seating, the flange transition, stretch and packing can consume that reserve. A travel fault releases
 torque and cannot stop a person pulling farther. Check actual wraps over the full stroke and expected overrun
 before powered use. Do not count the partial turn into the flange as a full wrap.

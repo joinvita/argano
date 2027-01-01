@@ -20,7 +20,9 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Check bearing reactions and rope retention
+      - name: Test phone display and CSV export
+        run: node test/test_phone.js
+      - name: Check mechanical calculations, parts and drawings
         run: python -m unittest discover -s ../../tools
       - name: Compile for the ESP32-S3
         run: |

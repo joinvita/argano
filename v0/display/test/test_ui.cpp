@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Tests of the screen: what a finger does, the cable's text lines, and pictures of every page (preview/*.ppm when given a folder).
 #include "ui.h"
+#include "touch.h"
 #include <string>
 #include <vector>
 static int failed = 0;
@@ -25,6 +26,57 @@ struct Rig {
   }
 };
 
+struct TestBus {
+  int chip, address = 0, index = 0;
+  bool shortRead = false, failAck = false;
+  std::vector<uint8_t> request, reply;
+  explicit TestBus(int type) : chip(type) {}
+  void beginTransmission(int a) { address = a; request.clear(); }
+  void write(const uint8_t* d, int n) { request.assign(d, d+n); }
+  int endTransmission(bool stop = true) {
+    if (address != chip) return 1;
+    if (stop && !request.empty()) {
+      if (chip == 0x58) CHECK(request == std::vector<uint8_t>({0xd0,0,2,0xab}));
+      else CHECK(request == std::vector<uint8_t>({0xd1,9}) || request == std::vector<uint8_t>({0xd0,5,0}));
+      if (failAck) return 1;
+    }
+    return 0;
+  }
+  int requestFrom(int a, int n) {
+    CHECK(a == chip); index = 0;
+    // Raw portrait coordinates (33, 248) put a finger at Go in landscape.
+    if (chip == 0x58) {
+      CHECK(request == std::vector<uint8_t>({0xd0,7,0,0}));
+      reply = {0,0,0,1,33,248,0,0,16};
+    } else if (request == std::vector<uint8_t>({0xd0,5})) reply = {1};
+    else { CHECK(request == std::vector<uint8_t>({0xd0,0})); reply = {0,2,15,0x18}; }
+    CHECK(n == int(reply.size())); return shortRead ? n-1 : n;
+  }
+  int read() { return reply.at(index++); }
+};
+static void touchControllers() {
+  for (int type : {0x58,0x1a}) {
+    TestBus bus(type); TouchController<TestBus> t(bus); t.probe(); CHECK(t.found());
+    bool down = false; int x = 0, y = 0;
+    CHECK(t.read(down,x,y,true) && down && x == 71 && y == 33);
+    Rig r;
+    for (int i = 0; i < 160; ++i) {
+      r.ms += 10; r.ui.hear(r.look, r.ms); bus.shortRead = i >= 68 && i <= 71;
+      const bool valid = t.read(down,x,y,false);
+      CHECK(valid != bus.shortRead);
+      if (valid) CHECK(down && x == 248 && y == 206);
+      r.ui.sample(valid, down, x, y, r.ms);
+      Ask a; if (r.ui.next(a,r.ms)) CHECK(a.op == Ask::Seen);
+    }
+    r.ui.sample(true,false,0,0,r.ms);
+    r.press(Ui::Go,800); CHECK(r.sent.size() == 1 && r.sent.front().op == Ask::Start);
+    bus.failAck = true; CHECK(!t.read(down,x,y,false));
+    bus.chip = 0; t.probe(); CHECK(!t.found()); CHECK(!t.read(down,x,y,false));
+    bus.chip = type; bus.failAck = false; t.probe(); CHECK(t.found() && t.missed() == 0);
+    r.set(); r.ui.sample(false,false,0,0,r.ms); r.ui.sample(true,true,150,200,++r.ms);
+    Ask a; CHECK(r.ui.next(a,r.ms) && a.op == Ask::Stop);
+  }
+}
 static void weight() {
   Rig r; r.press(Ui::More, 60); CHECK(r.ui.saved.kg == 6); r.press(Ui::Less, 60); r.press(Ui::Less, 60); CHECK(r.ui.saved.kg == 4);
   r.press(Ui::More, 3000); CHECK(r.ui.saved.kg > 30); r.press(Ui::More, 9000); CHECK(r.ui.saved.kg == 100); r.press(Ui::Less, 9000); CHECK(r.ui.saved.kg == 0);
@@ -90,6 +142,6 @@ static void pictures() {   // and no text runs off the glass: the outermost 2 pi
 int main(int argc, char** argv) {
   if (argc > 1) folder = argv[1];
 #define RUN(f) printf("%s\n", #f); f()
-  RUN(weight); RUN(startNeedsHold); RUN(stopIsInstant); RUN(weightInSet); RUN(pages); RUN(dims); RUN(lines); RUN(pictures);
+  RUN(touchControllers); RUN(weight); RUN(startNeedsHold); RUN(stopIsInstant); RUN(weightInSet); RUN(pages); RUN(dims); RUN(lines); RUN(pictures);
   printf(failed ? "\n%d CHECKS FAILED\n" : "\nall passed\n", failed); return failed != 0;
 }

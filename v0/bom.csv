@@ -21,4 +21,4 @@ Bearings,2 keys 6 x 6 x 171 mm; 2 dowel pins 10 x 60,1,10,estimate,
 Rope,Dyneema/UHMWPE 3 mm x 5 m,1,15,estimate,Breaking load 10 kN or more
 Rope,Straight bar or handle rated 200 kg+; carabiner; rubber-covered steel-cored stop ball 28 mm,1,30,estimate,The rubber softens the blow when the handle is let go
 Covers,About 0.8 kg of filament: ASA for the motor cover; PETG for the rest,1,20,estimate,Needs a 256 mm tall printer
-Misc,Fasteners: 4 x M10x100; 8 x M8; 2 x M6x16; M3; M4; M5; earth stud and cable,1,25,estimate,Clamp bolts grade 8.8
+Misc,Fasteners and earth hardware (see fasteners.csv),1,25,estimate,Clamp bolts grade 8.8

@@ -36,9 +36,9 @@ void loop() {
     screen::Look l; if (reader.feed(Serial0.read()) && reader.parse(l)) ui.hear(l, ms);
     else if (reader.otherVersion) { reader.otherVersion = false; ui.hearOtherVersion(ms); }
   }
-  touch.read(down, x, y, flipped);
+  const bool valid = touch.read(down, x, y, flipped);
   if (touch.missed() > 100 && ms - reset > 5000) { down = false; touch.begin(); reset = millis(); }
-  ui.touch(down, x, y, ms);
+  ui.sample(valid, down, x, y, ms);
   screen::Ask ask; char line[screen::MAX_LINE];
   if (ui.next(ask, ms)) if (const int n = screen::write(line, ask)) Serial0.write(reinterpret_cast<uint8_t*>(line), n);
   if (ui.saved.flipped != flipped && !down) { flipped = ui.saved.flipped; panel.flip(flipped); }

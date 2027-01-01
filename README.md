@@ -22,6 +22,7 @@ is controlled from its own touch screen or a phone. *Argano* is Italian for winc
 | Wiring | [v0/WIRING.md](v0/WIRING.md): data, the enable circuit, emergency stops, brake resistor |
 | First power-up | [v0/COMMISSIONING.md](v0/COMMISSIONING.md): in stages, from locked to 100 kg |
 | Full 3D model | [argano_full_assembly.step](v0/assembly/argano_full_assembly.step): opens in most CAD programs |
+| Preliminary drawings | [14 workshop review sheets and drive cabinet layout](v0/preliminary/) |
 | Metal parts | [v0/made-parts/](v0/made-parts/): a STEP of each, with materials and proposed fits |
 | Printed covers | [v0/printed-parts/](v0/printed-parts/): STL and STEP, and [ready print plates](v0/print-plates/) (3MF) |
 | Firmware | [v0/firmware/](v0/firmware/): for the ESP32-S3, with the phone page and tests |
@@ -68,7 +69,7 @@ Starting needs a held press. STOP works the moment you touch it. These pictures 
 | | |
 |---|---|
 | Resistance | 75 kg continuous, 100 kg in sets (calculated) |
-| Rope travel | 2.5 m |
+| Rope travel | 2.35 m default software trip, adjustable down to 0.8 m. Allow for overrun |
 | Size | 563 x 129 x 130 mm, without the rope exit and stop button |
 | Weight | About 16 kg, without the drive box and handle |
 | Motor | 1 kW StepperOnline A6 servo, 5:1 planetary gearbox |

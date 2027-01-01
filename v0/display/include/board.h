@@ -42,44 +42,15 @@ private:
   void command(uint8_t c, uint8_t d) { command(c, &d, 1); }
 };
 
-class Touch {
+#include "touch.h"
+
+class Touch : public TouchController<TwoWire> {
 public:
-  bool found() const { return chip != 0; }
+  Touch() : TouchController(Wire1) {}
   void begin() {
+    constexpr int RST = 2;
     pinMode(RST, OUTPUT); digitalWrite(RST, HIGH); delay(50); digitalWrite(RST, LOW); delay(100); digitalWrite(RST, HIGH); delay(500);
     Wire1.begin(1, 3, 400000); Wire1.setTimeOut(20);
-    for (uint8_t a : {uint8_t(0x58), uint8_t(0x1A)}) { Wire1.beginTransmission(a); if (Wire1.endTransmission() == 0) { chip = a; break; } }
-    if (chip == 0x1A) { const uint8_t normal[] = {0xD1, 0x09}; send(normal, 2); }
-    misses = 0;
-  }
-  // False when the chip did not answer. x, y as on the picture.
-  bool read(bool& down, int& x, int& y, bool upsideDown) {
-    int px = 0, py = 0; bool d = false; const bool ok = chip == 0x58 ? new3530(d, px, py) : chip == 0x1A && old328(d, px, py);
-    if (!ok) { if (++misses > 5) down = false; return false; }   // a lost reading or two does not count as lifting the finger
-    misses = 0; down = d; if (!d) return true;
-    x = constrain(py, 0, Canvas::W - 1); y = constrain(Canvas::H - 1 - px, 0, Canvas::H - 1);
-    if (upsideDown) { x = Canvas::W - 1 - x; y = Canvas::H - 1 - y; }
-    return true;
-  }
-  int missed() const { return misses; }
-private:
-  static constexpr int RST = 2; uint8_t chip = 0; int misses = 0;
-  bool send(const uint8_t* d, int n, bool stop = true) { Wire1.beginTransmission(chip); Wire1.write(d, n); return Wire1.endTransmission(stop) == 0; }
-  bool get(const uint8_t* reg, int n, uint8_t* b, int count) {
-    if (!send(reg, n, false) || Wire1.requestFrom(int(chip), count) != count) return false;
-    for (int i = 0; i < count; i++) b[i] = uint8_t(Wire1.read());
-    return true;
-  }
-  bool old328(bool& d, int& x, int& y) {
-    const uint8_t count[] = {0xD0, 0x05}, points[] = {0xD0, 0x00}, clear[] = {0xD0, 0x05, 0}; uint8_t b[4];
-    if (!get(count, 2, b, 1)) return false;
-    d = (b[0] & 15) > 0 && (b[0] & 15) <= 5; if (d) { if (!get(points, 2, b, 4)) return false; x = b[1] << 4 | b[3] >> 4; y = b[2] << 4 | (b[3] & 15); }
-    send(clear, 3); return true;
-  }
-  bool new3530(bool& d, int& x, int& y) {
-    const uint8_t reg[] = {0xD0, 0x07, 0, 0}, end[] = {0xD0, 0, 0x02, 0xAB}; uint8_t b[9];
-    if (!get(reg, 4, b, 9)) return false;
-    d = (b[3] & 15) > 0 && (b[8] & 0xF0); if (d) { x = (b[7] & 15) << 8 | b[4]; y = (b[7] & 0xF0) << 4 | b[5]; }
-    send(end, 4); return true;
+    probe();
   }
 };

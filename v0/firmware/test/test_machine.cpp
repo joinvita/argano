@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Runs the real firmware logic against a simulated A6 drive (registers, CRC, timing) and a simulated rope.
 #include "machine.h"
+#include "history.h"
 #include "screen_bridge.h"
 #include "ui.h"
 #include <cstdio>
@@ -71,7 +72,8 @@ struct Rig {
   void send(Command c) { m.command(c, s.us / 1000); }
   void op(Command::Op o) { Command c; c.op = o; send(c); }
   void hold(double v) { s.held = true; s.heldV = v; }
-  void zero() { run(3); s.held = false; op(Command::Op::FindZero); run(14); }
+  // Include conservative power-up cooldown before tests that request heavy sets.
+  void zero() { run(159); s.held = false; op(Command::Op::FindZero); run(14); }
   void start(float kg) { Command c; c.op = Command::Op::Start; c.kg = kg; send(c); }
   void ready(float kg) { zero(); start(kg); run(.3); hold(.25); run(2); hold(0); run(12); }   // 0.5 m out, held still, full pull
 };
@@ -266,6 +268,82 @@ static void delayedRelease() {
   Rig lost; lost.ready(40); lost.s.replyDelayUs = 22000; lost.s.held = false; lost.run(.35);
   CHECK(lost.m.core.fault); CHECK(!lost.s.on()); CHECK(!lost.m.isEasing());
 }
+static void historyEvents() {
+  CHECK(!storageWindow(true,500,1)); CHECK(!storageWindow(false,399,1));
+  CHECK(!storageWindow(false,500,8)); CHECK(storageWindow(false,400,1));
+  Recorder log; History h; Record r; Status s;
+  s.running = true; s.homing = true; CHECK(!log.observe(s,nullptr,1,r));
+  s.homing = false; s.kg = 25; s.mode = 2; CHECK(!log.observe(s,nullptr,0xfffffff0u,r));
+  s.reps = 5; s.kg = 10; CHECK(!log.observe(s,nullptr,1,r));
+  s.running = false; CHECK(log.observe(s,nullptr,100,r)); h.append(r);
+  CHECK(r.durationMs == 116 && r.reps == 5 && r.peakKg == 25 && r.mode == 2);
+  CHECK(!log.observe(s,nullptr,101,r));
+  CHECK(log.observe(s,"drive_fault",103,r)); h.append(r); CHECK(r.mode == 6);
+  CHECK(!log.observe(s,"drive_fault",105,r));
+  s.running = s.rowing = true; s.mode = 5; s.kg = 8; s.reps = 2; s.watts = 222; CHECK(!log.observe(s,nullptr,110,r));
+  s.running = false; CHECK(log.observe(s,"travel_limit",250,r)); h.append(r);
+  char line[192]; r.csv(line); CHECK(strstr(line,"3,250,140,rowing,2,8.0,222,"));
+  CHECK(r.peakWatts == 222 && strstr(line,"travel_limit") && !strstr(line,"drive_fault"));
+  for (int i=0;i<40;++i) h.append(r);
+  History boot;
+  for (unsigned i=0;i<History::capacity;++i) boot.restore(i,h.slots[i]);
+  CHECK(boot.get(0,r) && r.id==43); CHECK(boot.get(31,r) && r.id==12); CHECK(!boot.get(32,r));
+  r.id=44; r.fault[0]='='; boot.restore(12,r); CHECK(boot.newest==43);
+}
+static void travelReserve() {
+  CHECK(config::MAX_TRAVEL_M <= 2.35f);
+  for (int sign : {1,-1}) for (float end : {.8f, config::MAX_TRAVEL_M}) {
+    auto l = config::limits(); l.maxTravelM = end; l.payoutSign = sign;
+    Rig r(sign,l); r.ready(10); r.hold(.5); r.run((end-.55)*2);
+    CHECK(r.m.core.active()); r.run(.2); r.hold(0); r.run(1);
+    CHECK(r.m.core.fault && !strcmp(r.m.core.fault,"travel_limit"));
+    CHECK(!r.s.on() && !r.m.core.referenced);
+  }
+}
+static void restartProtection() {
+  Rig r; r.run(3); r.op(Command::Op::FindZero); r.run(14);
+  CHECK(r.m.core.referenced); r.start(100);
+  CHECK(!r.m.core.active() && r.m.status().refused && !strcmp(r.m.status().refused, "motor_needs_rest"));
+  r.start(20); r.run(.5); CHECK(r.m.core.active()); CHECK(r.m.core.thermalLb < 68 * config::KG_TO_LB); r.op(Command::Op::Stop);
+  r.run(150); r.start(100); CHECK(r.m.core.active());
+  // Recreate the controller on a hot drive, preserving shaft and device state.
+  r.hold(.3); r.run(2); r.hold(0); r.run(22); r.op(Command::Op::Stop); r.run(2);
+  r.start(100); CHECK(!r.m.core.active() && r.m.status().heat > config::HEAT_START);
+  Machine restarted(r.s); r.s.held = false;
+  for (int i=0;i<24000;++i) {
+    r.s.us += 1000;
+    if (i==3000) { Command c; c.op = Command::Op::FindZero; restarted.command(c,r.s.us/1000); }
+    restarted.tick(r.s.us,r.s.us/1000); r.s.physics(.001);
+  }
+  CHECK(restarted.core.referenced);
+  Command start; start.op = Command::Op::Start; start.kg = 100;
+  restarted.command(start,r.s.us/1000);
+  CHECK(!restarted.core.active() && restarted.status().refused && !strcmp(restarted.status().refused,"motor_needs_rest"));
+  Rig light; light.run(3); light.op(Command::Op::FindZero); light.run(14);
+  light.start(10); light.run(.3); light.hold(.3); light.run(1); light.hold(0); light.run(180);
+  CHECK(light.m.core.active() && light.m.core.thermalLb == light.m.core.forceLimitLb());
+  Rig disconnected; disconnected.s.dead = true; disconnected.run(170);
+  CHECK(disconnected.m.status().heat > .95f);
+}
+static void variableThermalLimit() {
+  using Mode = kinetiq::Mode;
+  Rig hot; hot.ready(100); hot.run(8); hot.op(Command::Op::Stop); hot.run(2);
+  Command c; c.op = Command::Op::Start; c.kg = 60; c.percent = 100;
+  for (auto mode : {Mode::Chain, Mode::Band, Mode::ReverseChain, Mode::Eccentric}) {
+    c.mode = mode; hot.send(c);
+    CHECK(hot.m.status().refused && !strcmp(hot.m.status().refused, "motor_needs_rest"));
+    CHECK(!hot.m.core.active());
+  }
+  c.kg = 25; hot.send(c); hot.run(.4); CHECK(hot.m.core.active());
+  c.op = Command::Op::Weight; c.kg = 60; hot.send(c);
+  CHECK(hot.m.status().refused && !hot.m.status().gate);
+  Rig r; r.zero(); c.op = Command::Op::Start; c.mode = Mode::Chain; r.send(c);
+  r.run(.3); r.hold(.3); r.run(3); r.hold(0); r.run(12);
+  CHECK(kgOf(r.s.pullN()) > 99);
+  for (int i = 0; i < 80 && !r.m.status().eased; ++i) r.run(1);
+  CHECK(r.m.status().eased); r.run(3);
+  CHECK(r.m.core.active()); CHECK(kgOf(r.s.pullN()) > 66 && kgOf(r.s.pullN()) < 68);
+}
 static void answersLast() { Rig r; r.run(3); r.start(5); r.run(.1); r.op(Command::Op::Seen); r.run(.1); CHECK(r.m.status().refused); r.run(4.2); CHECK(!r.m.status().refused); }
 
 // The real screen program, a cable that carries its bytes, and the real machine firmware.
@@ -294,7 +372,7 @@ static void setFromTheScreen() {
 }
 int main() {
 #define RUN(f) printf("%s\n", #f); f()
-  RUN(boot); RUN(stuckEnable); RUN(lockedBuild); RUN(needsZero); RUN(findZero); RUN(rightWeight); RUN(reps); RUN(repTargetEndsSet); RUN(slamHomeEndsSet); RUN(letGo); RUN(stopEases); RUN(faultEases);
+  RUN(historyEvents); RUN(travelReserve); RUN(restartProtection); RUN(variableThermalLimit); RUN(boot); RUN(stuckEnable); RUN(lockedBuild); RUN(needsZero); RUN(findZero); RUN(rightWeight); RUN(reps); RUN(repTargetEndsSet); RUN(slamHomeEndsSet); RUN(letGo); RUN(stopEases); RUN(faultEases);
   RUN(boardHangs); RUN(busLost); RUN(emergencyStop); RUN(driveFault); RUN(phoneLost); RUN(heavierNeedsPull); RUN(rowing); RUN(otherDirection); RUN(busRate);
   RUN(torqueWriteRejected); RUN(torqueReplyLostWhileEasing); RUN(stopNearExit); RUN(reelLimitRejected); RUN(motionFeedbackLost); RUN(hotWeightIncrease);
   RUN(missingMotorTemperature); RUN(moderateOverload); RUN(delayedRelease);

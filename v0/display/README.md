@@ -1,7 +1,6 @@
 # Screen
 
-The program for the touch screen on the front: a **Waveshare ESP32-S3-Touch-LCD-2.8**, which has its own ESP32. It can do what the phone
-page does, and both can be used at once.
+The program for the touch screen on the front: a **Waveshare ESP32-S3-Touch-LCD-2.8**, which has its own ESP32. It can control sets alongside the phone. The phone provides history and CSV export.
 
 **State:** it compiles for the ESP32-S3 with Arduino core 2.0.17 and passes its tests on a computer. It has never run on the real screen.
 
@@ -18,6 +17,7 @@ page does, and both can be used at once.
 
 - **The screen decides nothing about the motor.** It sends requests over a cable, and the machine checks each one like a request from the phone. If the screen crashes, the motor control does not notice.
 - **STOP on the screen is not an emergency stop.** It needs two working programs and a cable. The red button needs none of them.
+- A missed touch sample cancels the gesture. Lift and press again. A valid STOP remains available immediately.
 - After a power cut it wakes up at 20 kg or less.
 - It dims after 2 minutes without a touch. The first touch then only wakes it.
 
@@ -26,7 +26,7 @@ page does, and both can be used at once.
 | `src/main.cpp` | Ties the parts together, and stores your settings |
 | `include/ui.h` | The pages, and what a touch does |
 | `include/canvas.h`, `font_data.h` | Drawing and letters |
-| `include/board.h` | The display and touch chips of this board |
+| `include/board.h`, `include/touch.h` | Panel, board setup and touch register transactions |
 | `../firmware/include/screen_link.h` | The text lines on the cable |
 | `tools/make_font.py` | Makes `font_data.h` from the Inter typeface |
 

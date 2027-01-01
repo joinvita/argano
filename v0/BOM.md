@@ -1,6 +1,6 @@
 # Parts list
 
-About **€1,070** in total. Two prices come from the maker's shops and the rest are estimates, so get quotes before you decide. The same
+**€1,074** in estimated line totals including the optional display. Three prices come from the maker's shops and the rest are estimates, so get quotes before you decide. The same
 list as a table for a spreadsheet: [bom.csv](bom.csv).
 
 ## Drive: about €310
@@ -64,6 +64,21 @@ list as a table for a spreadsheet: [bom.csv](bom.csv).
 
 | Part | Qty | € | Price from | Notes |
 |---|---:|---:|---|---|
-| Fasteners: 4 x M10x100; 8 x M8; 2 x M6x16; M3; M4; M5; earth stud and cable | 1 | 25 | estimate | Clamp bolts grade 8.8 |
+| Fasteners and earth hardware (see fasteners.csv) | 1 | 25 | estimate | Clamp bolts grade 8.8 |
 
 Prices are per line, not per piece. The handle, rope and carabiner must each be rated well above the 100 kg you will pull.
+
+[Fastener schedule](fasteners.csv) itemizes the €25 hardware allowance. It includes the gearbox flange bolts,
+washers, two pin locks and bonding hardware. Verify actual thread depths, screw grades, motor-to-gearbox
+hardware supplied with the kit and the exit lock screw length before ordering. Prices have not been requoted.
+
+The bronze nut is 17.3 mm thick with 4.5 mm counterbores. The proposed M4 × 20 gives 7.2 mm nominal
+engagement in a 12 mm tapped hole. The earlier 16 mm instruction gave 3.2 mm and the earlier 25 mm CAD
+screw extended 0.2 mm beyond nominal thread depth. Check tap runout and joint strength with the shop.
+
+## Rack check
+
+Run `python3 tools/rack.py --width 75 --depth 75 --hole 16` with actual measurements in mm. The hole
+diameter in this example is illustrative. The standard bolt stack leaves 100 − 2 − 12 − 75 = 11 mm in a
+12 mm plate, before thread lead and chamfers. An 80 mm deep upright would leave only 6 mm.
+The calculator flags dimensional changes. It cannot certify fit, preload, pin clearance or rack capacity.

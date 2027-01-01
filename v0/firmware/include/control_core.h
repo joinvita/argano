@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // From TrentIndeed/Joulvo-Open v0/firmware/include/control_core.h, commit 53092da. Copyright (c) 2026 Trent (@TrentIndeed).
 // CHANGED 2027-01-01 for this project: this header; the bus-voltage ceiling in Limits::valid(); the force ceiling
-// (MAX_LB = 221, was 100) in valid() and configure(); ceilings of letGoMassKg (15, was 8) and quickLbPerSecond (100, was 60). Nothing else.
+// (MAX_LB = 221, was 100) in valid() and configure(); ceilings of letGoMassKg (15, was 8) and quickLbPerSecond (100, was 60). Also check motion freshness and cap post-profile resistance during thermal easing.
 #pragma once
 #include <cmath>
 #include <cstdint>
@@ -220,6 +220,7 @@ public:
   }
   bool setFrictionShare(float x){return setFriction(x,frictionPerLb);}
   bool active() const { return state==State::Arming||state==State::Running; }
+  float thermalLb = Limits::MAX_LB;  // post-profile ceiling, in pounds
   float forceLimitLb() const {return std::min(limits.maxForceLb,limits.testingMaxForceLb);}
   float homeForceLb() const {return std::min(limits.homeByVelocity?(homeForceSetLb>0?homeForceSetLb:limits.homeForceMaxLb):homing::FORCE_LB,forceLimitLb());}
   // Developer setting (owner, November 26, 2026: "Give me a developer setting where I can change the resistance the find zero uses"): Find zero's
@@ -444,13 +445,15 @@ public:
       desired*=std::max(0.f,(limits.letGoEndMps+velocityMps)/(limits.letGoEndMps-limits.letGoStartMps));
       forceLb=std::min(forceLb,desired);
     }
+    desired=std::min(desired,thermalLb);
     float change=(quick?limits.quickLbPerSecond:limits.rampLbPerSecond)*dt;
     forceLb+=std::max(-change,std::min(change,desired-forceLb));
     // External control may demand an immediate reduction for a hard bound or
     // release; the inner wrapper must not delay it with a second ramp-down.
     if(externalForceN>=0)forceLb=std::min(forceLb,desired);
     if(positionM<=0)forceLb=0; // Ramp-down must never keep pulling against the stop.
-    motorLb=pullLb(externalForceN<0);
+    // Keep the normal slew during easing, then bound friction compensation too.
+    motorLb=std::min(pullLb(externalForceN<0),std::max(thermalLb,forceLb));
     float torque=-limits.payoutSign*motorLb*NEWTONS_PER_LB*limits.radiusM*limits.forceCalibrationScale;
     if(!std::isfinite(torque)||std::fabs(torque)>limits.maxTorqueNm){trip("torque_limit");return {};}
     return {torque,false,false};

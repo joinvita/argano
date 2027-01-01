@@ -4,6 +4,7 @@
 Two load cases: 100 kg, the firmware's limit, and the motor's peak, in case that limit fails."""
 from math import pi, sqrt
 from exit_and_rope import radial_reactions
+from rack import engagement
 G = 9.80665
 N100, NPEAK = 100 * G, 11.13 * 5 / .0215          # rope force, N
 RP = 21.5                                          # mm, rope's middle from the axis
@@ -40,7 +41,7 @@ row("Exit bearing 6812, rope sideways", lambda F: 11400 / radial_reactions(F, 14
 # Rack clamp: rope pulled 90 degrees sideways, 160 mm in front of the upright
 M = lambda F: F * 160
 row("Clamp bolts, 4 x M10 8.8", lambda F: 58 * 640 / (M(F) / (2 * 87.5)))
-row("M10 threads in the back plate", lambda F: pi * 8.5 * 12 * .7 * AL_SHEAR / (M(F) / (2 * 87.5)))
+row("M10 threads in the back plate", lambda F: pi * 8.5 * engagement() * .7 * AL_SHEAR / (M(F) / (2 * 87.5)))
 PRELOAD = 25e3 / (.2 * 10)                         # N per bolt at 25 N m
 row("Clamp plate, bolts at 25 N m, no extra pull", lambda F: AL / (2 * PRELOAD * 12.5 / (128 * 12**2 / 6)))
 row("Grip on the upright against slipping", lambda F: 2 * .15 * 4 * PRELOAD / F)

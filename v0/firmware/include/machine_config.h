@@ -11,11 +11,17 @@
 #define PAYOUT_SIGN 0           // +1 or -1: the sign of "counts" on the web page while you pull rope OUT by hand
 #endif
 
+// Shorten this after measuring wraps and overrun. Never extend the v0 limit.
+#ifndef ROPE_TRAVEL_MM
+#define ROPE_TRAVEL_MM 2350
+#endif
+static_assert(COMMISSIONING_STAGE >= 0 && COMMISSIONING_STAGE <= 4, "Unknown commissioning stage");
+static_assert(ROPE_TRAVEL_MM >= 800 && ROPE_TRAVEL_MM <= 2350, "v0 travel must be 800..2350 mm");
 namespace config {
 // Mechanics
 constexpr float GEAR_RATIO     = 5.0f;     // in-line planetary gearbox
 constexpr float DRUM_RADIUS_M  = 0.0215f;  // bottom of the groove (20 mm) + half of a 3 mm rope, SINGLE LAYER
-constexpr float MAX_TRAVEL_M   = 2.5f;
+constexpr float MAX_TRAVEL_M   = ROPE_TRAVEL_MM / 1000.f;
 // A6M80-1000H2A1-M17 (drive manual, motor data table)
 constexpr float MOTOR_RATED_NM = 3.18f;
 constexpr int32_t COUNTS_PER_REV = 10000;  // C00.02 factory value; read back at boot

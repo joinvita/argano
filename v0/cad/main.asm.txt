@@ -91,7 +91,7 @@ assembly "Argano" {
   joint bottom_screw_seat = fixed(back_plate.bottom_seats, bottom_screws.seat, same_way: true)
   use bracket_screws = part("bracket_screw.part", copies: 2)
   joint bracket_screw_seat = fixed(back_plate.bracket_seats, bracket_screws.seat, same_way: true)
-  use nut_screws = part("small_screw.part", copies: 4)
+  use nut_screws = part("small_screw.part", copies: 4, long: 20 mm)
   joint nut_screw_seat = fixed(drum_nut.seats, nut_screws.seat, same_way: true)
   use pin_locks = part("small_screw.part", copies: 2, d: 4 mm, long: 8 mm, head_d: 7.6 mm, head_h: 2.2 mm)
   joint pin_lock_seat = fixed(back_plate.pin_lock_seats, pin_locks.seat, same_way: true)

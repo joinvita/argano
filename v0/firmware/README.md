@@ -16,6 +16,22 @@ of those writes and an idle drive. Find zero again before starting another set.
 The speed and torque feedback share one read. If that read goes stale for more than 150 ms, the controller
 blocks starting or trips a running set even if position and other readings keep arriving.
 
+## Sets and faults
+
+Open **Sets and faults** on the phone. Refresh for new entries and use **Save CSV** to download a copy.
+The controller keeps the last 32 records across both interfaces. A set ends when it leaves running state.
+A fault ending a set appears on that same row. Faults outside a set have mode `idle`. Homing alone,
+refused commands and transient status messages are excluded. Anyone connected to the machine Wi-Fi
+can read this shared log. It has no user identities or cloud synchronization.
+
+IDs give recording order. End times count milliseconds since that boot and wrap after about 49.7 days.
+Peak kilograms are commanded resistance, not a measured force. Watts apply to rowing. The overload
+estimate, drive temperature and cumulative bus errors are taken at the event.
+
+An idle worker saves one record per NVS slot. Flash writes wait for enable pulses to stop for at least
+400 ms and for the drive to stop reporting running. A disconnect can delay this. Power loss before
+saving can lose recent records. Export if a storage error appears. Storage has not been tested on hardware.
+
 ## Files and tests
 
 | File | What |
@@ -27,6 +43,7 @@ blocks starting or trips a running set even if position and other readings keep 
 | `include/a6_drive.h`, `modbus_rtu.h` | The servo drive's registers and protocol |
 | `include/row_mode.h`, `weight_gate.h` | Rowing, and easing into the weight, from Open Workout System |
 | `include/rep_counter.h` | Counts reps from any starting position |
+| `include/history.h`, `include/log_store.h` | Event collection, CSV and idle storage |
 | `include/web_page.h` | The phone page |
 | `include/screen_link.h` | The text lines between the machine and its [screen](../display/); both programs use this file |
 | `include/screen_bridge.h` | Turns those lines into commands and status |
@@ -34,6 +51,7 @@ blocks starting or trips a running set even if position and other readings keep 
 
 ```sh
 ./test/run.sh   # tests, needs g++ or clang++
+node test/test_phone.js  # phone status and history export
 pio run         # build, after you have made include/secrets.h
 ```
 

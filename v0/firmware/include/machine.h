@@ -47,12 +47,12 @@ public:
         rowing = false; return;
       case Op::Weight:
         if (core.state != kinetiq::State::Running || core.homing || rowing || !okKg(c.kg)) { refused = "not_in_a_set_or_too_heavy"; return; }
-        if (c.kg > gate.level && needsRest(c.kg)) { refused = "motor_needs_rest"; return; }
+        if (c.kg > gate.level && needsRest(c.kg, core.profile.mode, core.profile.intensityPercent)) { refused = "motor_needs_rest"; return; }
         gate.request(c.kg, core.positionM); if (!gate.pending) setLevel(gate.level); return;
       case Op::Start: {
         if (easing || core.active()) { refused = "busy"; return; }
         if (c.row ? (c.gear < 1 || c.gear > 10 || c.drag < 1 || c.drag > 10) : !okKg(c.kg)) { refused = "bad_setting"; return; }
-        if (!c.row && needsRest(c.kg)) { refused = "motor_needs_rest"; return; }
+        if (!c.row && needsRest(c.kg, c.mode, c.percent)) { refused = "motor_needs_rest"; return; }
         kinetiq::Profile p; p.targetLb = c.row ? 0 : c.kg * config::KG_TO_LB; p.mode = c.mode;
         p.intensityPercent = c.percent; p.travelM = c.travelM; p.repTarget = 0;
         if (!core.configure(p)) { refused = "bad_setting"; return; }
@@ -61,6 +61,8 @@ public:
         if (!core.referenced) { refused = "find_zero_first"; return; }
         if (!core.arm(ms, hal.stopClosed())) { refused = core.fault; return; }
         rowing = c.row; row.reset(); row.gear = c.gear; row.drag = c.drag; gate.start(c.kg); homeStill = 0; capKg = 1e6f;
+        core.thermalLb = core.forceLimitLb();
+        if (heat > config::HEAT_START) core.thermalLb = std::min(core.thermalLb, lastingKg() * config::KG_TO_LB);
         core.rampLb = std::max(10.f, c.kg * config::KG_TO_LB / 8);   // lb/s: any weight is there within 8 s
         counter.start(ropeM()); repTarget = c.row ? 0 : c.reps; return;
       }
@@ -77,7 +79,7 @@ public:
       core.trip(drive.writeFault());
       easing = false; lastTorque = 0;
     }
-    warm(dt);
+    warm(dt, ms);
     if (refused && ms - refusedAt > 4000) refused = nullptr;
     const bool was = wasActive, wasHoming = core.homing;   // from the last tick: Stop arrives between ticks
     core.heartbeat(ms);      // the "host" is this board. A phone that drops off Wi-Fi must not cut the pull in mid-rep.
@@ -166,7 +168,10 @@ private:
   void setLevel(float kg) { auto p = core.profile; p.targetLb = std::min(std::min(kg, capKg) * config::KG_TO_LB, core.forceLimitLb()); core.adjust(p); }
   // The weight the motor can hold for as long as you like, with 10% to spare.
   static float lastingKg() { return config::MOTOR_RATED_NM * config::GEAR_RATIO / config::DRUM_RADIUS_M / 9.80665f * .9f; }
-  bool needsRest(float kg) const { return kg > lastingKg() && heat > config::HEAT_START; }
+  bool needsRest(float kg, kinetiq::Mode mode, float percent) const {
+    const float peak = kg * (mode == kinetiq::Mode::Standard ? 1.f : 1.f + percent / 100.f);
+    return std::min(peak, core.forceLimitLb() / config::KG_TO_LB) > lastingKg() && heat > config::HEAT_START;
+  }
   static float overloadRate(float load) {      // share of the allowed time used per second
     const auto& t = config::OVERLOAD; const int n = sizeof t / sizeof *t;
     if (load <= 1.f) return 0;
@@ -178,12 +183,26 @@ private:
     }
     return 1 / t[n-1][1];
   }
-  void warm(float dt) {
+  void warm(float dt, uint32_t ms) {
+    // A restart loses all thermal history. Only credit cooling during observed operation.
+    if (!core.feedback.seenTorque || ms - core.feedback.torqueAt > core.limits.feedbackTimeoutMs || dt > .02f) return;
     const float load = std::fabs(drive.torquePermille) / 1000.f, rate = overloadRate(load);
     heat = std::max(0.f, std::min(1.f, heat + dt * (rate > 0 ? rate : -std::max(0.f, 1.f - load) / config::COOL_SECONDS)));
+    if (heat <= config::HEAT_STOP) recovering = false;
     if (core.state != kinetiq::State::Running || core.homing || rowing) return;
-    if (heat > config::HEAT_STOP) core.stop();          // still too much, e.g. an eccentric extra on top
-    else if (heat > config::HEAT_EASE && capKg > lastingKg()) { capKg = lastingKg(); setLevel(gate.level); }   // stays down for the rest of the set
+    if (heat <= config::HEAT_START && capKg > lastingKg()) core.thermalLb = core.forceLimitLb();
+    if (heat > config::HEAT_STOP && (!recovering || load > 1.f)) core.stop();
+    else if (heat > config::HEAT_EASE && capKg > lastingKg() &&
+             needsRest(gate.target, core.profile.mode, core.profile.intensityPercent)) {
+      capKg = lastingKg();
+      core.thermalLb = core.forceLb;
+      setLevel(gate.level);
+    }
+    if (capKg <= lastingKg()) {
+      // Reduce the ceiling by at most 12.5 kg/s, even with a curve multiplier.
+      core.thermalLb = std::max(capKg * config::KG_TO_LB,
+                                std::min(core.thermalLb, core.forceLb) - 12.5f * config::KG_TO_LB * dt);
+    }
   }
   float ropeMps() const { return core.feedback.turnsPerSecond * kinetiq::PI2 * config::DRUM_RADIUS_M * core.limits.payoutSign; }
   float ropeM() const { return (core.feedback.turns - core.zeroTurns) * kinetiq::PI2 * config::DRUM_RADIUS_M * core.limits.payoutSign; }
@@ -195,5 +214,6 @@ private:
   }
   RepCounter counter; uint16_t repTarget = 0;
   Hal& hal; bool rowing = false, easing = false, started = false, wasActive = false;
-  float heat = config::HEAT_START /* unknown after a restart: assume warm */, capKg = 1e6f, easeS = .4f, lastTorque = 0, easeFor = 0, homeStill = 0; uint32_t lastUs = 0, seenAt = 0, refusedAt = 0; const char* refused = nullptr;
+  bool recovering = true;
+  float heat = 1.f /* unknown after a restart: assume full */, capKg = 1e6f, easeS = .4f, lastTorque = 0, easeFor = 0, homeStill = 0; uint32_t lastUs = 0, seenAt = 0, refusedAt = 0; const char* refused = nullptr;
 };

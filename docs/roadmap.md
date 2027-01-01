@@ -13,6 +13,7 @@
 | Drawings with tolerances, and a machining quote | After the measurements |
 | First build, stages 1 to 3 (5 to 45 kg) | After the review |
 | Static load test, then stage 4 (100 kg) | After stage 3 |
-| Drive box design, workout history | Later |
+| [Drive box and workshop sheets](../v0/preliminary/) | Preliminary, awaiting measurements and engineering review |
+| Set and fault history, CSV export | Implemented, awaiting on-device validation |
 
 There are no dates. The version stays at 0 until a machine has been built and load-tested.

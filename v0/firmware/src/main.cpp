@@ -3,6 +3,7 @@
 #include <WebServer.h>
 #include <WiFi.h>
 #include "machine.h"
+#include "log_store.h"
 #include "screen_bridge.h"
 #include "secrets.h"
 #include "web_page.h"
@@ -28,9 +29,10 @@ static void controlTask(void*) {
   TickType_t wake = xTaskGetTickCount();
   for (;;) {
     Command c;
-    while (xQueueReceive(commands, &c, 0) == pdTRUE) machine.command(c, millis());
+    while (!saving && xQueueReceive(commands, &c, 0) == pdTRUE) machine.command(c, millis());
     machine.tick(micros(), millis());
     const Status s = machine.status();
+    logTick(machine,s,millis());
     portENTER_CRITICAL(&lock); latest = s; portEXIT_CRITICAL(&lock);
     vTaskDelayUntil(&wake, pdMS_TO_TICKS(1));
   }
@@ -57,9 +59,9 @@ static void sendStatus() {
   const Status s = now();
   static char b[700];
   snprintf(b, sizeof b,
-    "{\"state\":\"%s\",\"problem\":\"%s\",\"refused\":\"%s\",\"zero\":%d,\"row\":%d,\"letGo\":%d,\"gate\":%d,\"eased\":%d,\"kg\":%.1f,\"target\":%.1f,\"max\":%.1f,"
+    "{\"travelLimit\":%.3f,\"state\":\"%s\",\"problem\":\"%s\",\"refused\":\"%s\",\"zero\":%d,\"row\":%d,\"letGo\":%d,\"gate\":%d,\"eased\":%d,\"kg\":%.1f,\"target\":%.1f,\"max\":%.1f,"
     "\"m\":%.3f,\"mps\":%.2f,\"reps\":%u,\"watts\":%.0f,\"spm\":%.1f,\"volts\":%.0f,\"driveC\":%.0f,\"motorC\":%.0f,\"motorTempFitted\":%d,\"load\":%.0f,\"heat\":%.2f,\"counts\":%ld,\"busErrors\":%u}",
-    s.state, s.problem ? s.problem : "", s.refused ? s.refused : "", s.referenced, s.rowing, s.letGo, s.gate, s.eased, s.kg, s.targetKg, s.maxKg,
+    config::MAX_TRAVEL_M, s.state, s.problem ? s.problem : "", s.refused ? s.refused : "", s.referenced, s.rowing, s.letGo, s.gate, s.eased, s.kg, s.targetKg, s.maxKg,
     s.posM, s.mps, unsigned(s.reps), s.watts, s.spm, s.volts, s.driveC, s.motorC, config::MOTOR_TEMP_FITTED, s.loadPercent, s.heat, long(s.counts), unsigned(s.busErrors));
   web.send(200, "application/json", b);
 }
@@ -84,6 +86,7 @@ void setup() {
   pinMode(PIN_PUMP, OUTPUT); digitalWrite(PIN_PUMP, LOW); pinMode(PIN_STOP, INPUT_PULLUP);
   Serial.begin(115200);
   Serial1.begin(115200, SERIAL_8N1, PIN_RS485_RX, PIN_RS485_TX); Serial1.setRxTimeout(1);   // the drive's factory speed
+  openLog();
   commands = xQueueCreate(8, sizeof(Command));
   // Above everything else on this core. If it stops for any reason, so do the pulses on PIN_PUMP, and the motor is off.
   xTaskCreatePinnedToCore(controlTask, "control", 8192, nullptr, 20, nullptr, 1);
@@ -92,6 +95,19 @@ void setup() {
   WiFi.mode(WIFI_AP); WiFi.softAP(AP_NAME, AP_PASSWORD);
   static const char* headers[] = {"X-Trainer"}; web.collectHeaders(headers, 1);
   web.on("/", HTTP_GET, [] { web.send_P(200, "text/html", PAGE); });
+  web.on("/history.csv", HTTP_GET, [] {
+    if (!ours()) return;
+    static History snapshot;
+    portENTER_CRITICAL(&logLock); snapshot = history; portEXIT_CRITICAL(&logLock);
+    String body; body.reserve(4096); body += Record::header();
+    Record r; char line[192];
+    for (unsigned i=0;i<History::capacity;++i) {
+      if (snapshot.get(i,r)) { r.csv(line); body += line; }
+    }
+    web.sendHeader("Cache-Control","no-store");
+    web.sendHeader("X-Storage-Error",storageError ? "1" : "0");
+    web.send(200,"text/csv",body);
+  });
   web.on("/status", HTTP_GET, sendStatus);
   web.on("/command", HTTP_POST, receiveCommand);
   web.begin();

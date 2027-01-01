@@ -17,6 +17,7 @@ The first complete design. **Nobody has built it**, so every number is a calcula
 | [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | What is assumed, missing or unproven |
 | [BOM.md](BOM.md), [bom.csv](bom.csv) | Parts and prices |
 | [assembly/](assembly/) | The whole machine as one STEP file |
+| [preliminary/](preliminary/) | Review drawings and cabinet layout |
 | [made-parts/](made-parts/) | STEP files of the metal parts, with materials and fits |
 | [printed-parts/](printed-parts/) | STL and STEP files of the covers |
 | [print-plates/](print-plates/) | The covers laid out for printing (3MF) |

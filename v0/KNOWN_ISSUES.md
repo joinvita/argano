@@ -4,7 +4,7 @@
 
 - **Motor and gearbox** follow the maker's drawings (A3563 and A3416). Measure yours before you pay for metal: makers change parts.
 - **Rack upright:** 75 x 75 mm, with a hole for a 15.5 mm pin.
-- **Prices:** two are from the maker's shops, and the rest are estimates. The machined parts need a quote.
+- **Prices:** three are from the maker's shops, and the rest are estimates. The machined parts need a quote.
 - **Overload times** were read by eye from a graph in the drive's manual. Cooling and the allowance between 100% and 115% torque are estimates. See [thermal model](../docs/mechanics.md#thermal-model).
 - **Motor temperature:** it is not confirmed that this kit reports it. A build configured without the sensor reads only drive temperature and caps the setting at 20 lb (about 9 kg).
 
@@ -15,14 +15,14 @@
 - **Strength** is covered by [hand calculations and three simulated tests](../docs/mechanics.md#strength), not by a real load. If the firmware's 100 kg limit failed and the rope pulled sideways, the exit bearings miss the target margin. The [alternative bearing layout](../docs/mechanics.md#exit-bearing-option) needs engineering review.
 - **A dropped handle** reached the exit below 0.45 m/s in the tested scenarios with working communications. The drive's manual says that the motor holds the speed limit and that the limit may change while it runs, but how hard it brakes is only simulated. Test it at 2 kg first.
 - **The rope's knot in the drum** carries part of the load, with [about two turns remaining](../docs/mechanics.md#rope-retention). Allow for the entire pull at the termination. Test your knot, and that it fits its recess, before you trust it.
-- **The screen's touch chip** comes in two versions. Both are supported from their documentation, and neither has been tried.
+- **The screen's touch chip** comes in two versions. Both pass simulated register and gesture tests. Neither has been tried on a board.
 - **No independent review.** Nobody qualified has checked the mechanics or the electrics.
 
-## Missing
+## Pending engineering review
 
-- **Drawings with tolerances.** The STEP files hold nominal sizes. [made-parts/](made-parts/) proposes fits to discuss with your workshop.
-- **The drive box:** the metal enclosure for the drive, filter, breaker and resistor is not drawn.
-- **Workout history:** the screen and phone control the machine and save no workouts.
+- **Manufacturing release.** [14 review drawings](preliminary/) show nominal views, dimensions and proposed fits. Confirm tolerances, material, finish, measured interfaces and loads before ordering.
+- **Drive box.** The [enclosure layout](preliminary/drive_box.svg) reserves space for parts. Cooling, wiring, cable clearance, earthing, mounting and the external resistor guard remain open.
+- **Storage durability.** The controller retains 32 sets and faults. Verify flash writes and power-loss behavior on hardware. [How to export](firmware/README.md#sets-and-faults).
 
 ## By choice
 
@@ -35,6 +35,11 @@ Checked by calculation or simulation before anything was made:
 
 | Problem | Fix |
 |---|---|
+| Variable profiles could exceed the thermal ceiling | Check peak demand before starting or increasing, then cap the curve output and compensation during easing |
+| Restarting could remove a rest restriction | Begin at 100% estimated overload and require fresh torque readings for cooling |
+| Lost touch reads could complete a hold | Cancel on a missed sample and require a release before a fresh hold |
+| At 2.5 m only 33 mm nominal payout remained before two wraps | Default to a 2.35 m trip. Measure overrun and shorten further as needed |
+| Drum nut screw lengths disagreed | Proposed M4 × 20 in the assembly, list and instructions, subject to shop review |
 | A drive missing the motor temperature register could reject even the reduced-load build | Read only drive temperature when explicitly configured without the sensor |
 | The overload estimate cooled down at 80 kg | Count all torque above rated toward the overload limit |
 | With slower replies and half braking, a release at 20 cm reached 0.460 m/s | Start slowing at 36 cm. The worst of 56 simulated cases was 0.375 m/s |

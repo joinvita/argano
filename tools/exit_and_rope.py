@@ -43,7 +43,7 @@ if __name__ == "__main__":
         front, rear = radial_reactions(PEAK_N, span)
         print(f"{name}: span {span:.1f} mm, front {front:.0f}, rear {rear:.0f}")
     print("No axial load, preload, impacts or life calculation included.")
-    print(f"Nominal wraps at home {HOME_TURNS:.2f}, at 2.5 m {turns_left(2500):.2f}")
+    print(f"Nominal wraps at home {HOME_TURNS:.2f}, at default trip 2.35 m {turns_left(2350):.2f}, at 2.5 m {turns_left(2500):.2f}")
     print(f"Nominal payout leaving two wraps: {(HOME_TURNS-2)*TURN_MM:.0f} mm")
     print("Assumed friction | minimum tail N with two wraps | whole wraps to halve tension at incipient slip")
     for mu in (0, .02, .05, .08, .10, .15):

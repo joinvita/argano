@@ -29,6 +29,23 @@ public:
   }
   void hearOtherVersion(uint32_t ms) { lookAt = ms; heard = wrongVersion = true; }
 
+  void sample(bool valid, bool down, int x, int y, uint32_t ms) {
+    if (!valid) {
+      // Never synthesize a tap on a missed release or finish a hold from stale data.
+      pressed = None; isDown = swiping = stepped = false;
+      requireRelease = true;
+      return;
+    }
+    if (!down) requireRelease = false;
+    if (requireRelease) {
+      const Page p = page(ms);
+      if ((p == Page::Set || p == Page::FindingZero) && rect(Stop, p).has(x,y)) {
+        ask(Ask::Stop); stopUntil = ms + 1500;
+      }
+      return;
+    }
+    touch(down, x, y, ms);
+  }
   void touch(bool down, int x, int y, uint32_t ms) {
     const Page now = page(ms);
     if (now != pressPage || !down) { if (!down && now == pressPage) lift(ms); pressed = None; swiping = false; if (now != pressPage && down) { blocked = true; } }
@@ -118,6 +135,7 @@ public:
 
 private:
   Look look; Page local = Page::Home, pressPage = Page::Lost; Id pressed = None;
+  bool requireRelease = false;
   bool heard = false, wrongVersion = false, isDown = false, blocked = false, done = false, stepped = false, swiping = false, waiting = false, weightWaiting = false;
   int startX = 0, startY = 0, lastY = 0; uint32_t lookAt = 0, downAt = 0, repeatAt = 0, touchedAt = 0, ownUntil = 0, stopUntil = 0, stopAgain = 0, seenAt = 0, weightAt = 0;
   uint16_t lastReps = 0; uint8_t lastWas = 0; Ask queued;
