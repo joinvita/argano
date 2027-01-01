@@ -15,7 +15,10 @@ struct Hal : SerialPort {
 struct Command {
   enum class Op : uint8_t { Stop, FindZero, Start, Weight, Reset, Seen } op = Op::Seen;
   float kg = 0, percent = 25;
-  kinetiq::Curve curve;
+  kinetiq::Curve curve, back;
+  bool split = false;
+  uint8_t peak = 50, minCm = 10;
+  uint16_t distanceGoal = 0, secondsGoal = 0;
   kinetiq::Mode mode = kinetiq::Mode::Standard;
   bool row = false; uint8_t gear = 5, drag = 3; uint16_t reps = 0;
 };
@@ -23,6 +26,9 @@ struct Command {
 struct Status {
   const char* state = ""; const char* problem = nullptr; const char* refused = nullptr;
   bool referenced = false, homing = false, rowing = false, letGo = false, gate = false, eased = false, learning = false;   // learning: the first rep is measuring your range
+  float distance = 0;
+  uint32_t elapsedMs = 0;
+  uint16_t distanceGoal = 0, secondsGoal = 0;
   RepStats lastRep;
   uint32_t setId = 0;
   uint16_t cooldownS = 0;
@@ -59,7 +65,10 @@ public:
         if (c.row ? (c.gear < 1 || c.gear > 10 || c.drag < 1 || c.drag > 10) : !okKg(c.kg)) { refused = "bad_setting"; return; }
         kinetiq::Profile p; p.targetLb = c.row ? 0 : c.kg * config::KG_TO_LB; p.mode = c.mode;
         p.intensityPercent = c.percent; p.repTarget = 0; p.curve = c.curve;
-        if (!p.curve.valid()) { refused = "bad_setting"; return; }
+        p.split = c.split; p.back = c.back; p.peak = c.peak;
+        const bool ski = c.mode == kinetiq::Mode::Ski;
+        if (!p.validShape() || c.minCm < 5 || c.minCm > 100 || c.distanceGoal > 10000 || c.secondsGoal > 3600 ||
+            (ski && (!c.drag || c.drag > 10 || !c.gear || c.gear > 10))) { refused = "bad_setting"; return; }
         if (!c.row && needsRest(c.kg, p)) { refused = "motor_needs_rest"; return; }
         if (!core.configure(p)) { refused = "bad_setting"; return; }
         // Checked here first: the core turns a refused start into a fault, which is right for a fault and harsh for "find zero first".
@@ -71,7 +80,8 @@ public:
         if (heat > config::HEAT_START) core.thermalLb = std::min(core.thermalLb, lastingKg() * config::KG_TO_LB);
         core.rampLb = std::max(10.f, c.kg * config::KG_TO_LB / 8);   // lb/s: any weight is there within 8 s
         ++setId; tracker = {};
-        counter.start(ropeM()); core.rangeLowM = core.rangeHighM = core.rangeBlend = 0; repTarget = c.row ? 0 : c.reps; return;
+        distance = 0; distanceGoal = c.distanceGoal; secondsGoal = c.secondsGoal; elapsedMs = 0; lastPos = ropeM();
+        counter.start(ropeM(), c.minCm); core.rangeLowM = core.rangeHighM = core.rangeBlend = 0; repTarget = c.row ? 0 : c.reps; return;
       }
     }
   }
@@ -96,6 +106,8 @@ public:
     if (rowing) external = core.state == kinetiq::State::Running ? row.step(dt, ropeM(), ropeMps()) : 0;
     else if (core.state == kinetiq::State::Running && !core.homing && gate.step(core.positionM)) setLevel(gate.level);
 
+    if (core.state == kinetiq::State::Running && !core.homing && !core.letGo && core.profile.mode == kinetiq::Mode::Ski)
+      core.skiLb = row.step(dt,ropeM(),ropeMps()) / kinetiq::NEWTONS_PER_LB;
     const kinetiq::Output out = core.tick(ms, dt, hal.stopClosed(), external);
     float torque = out.torqueNm, reel = config::REEL_IN_MPS;
     if (core.active()) {
@@ -143,6 +155,8 @@ public:
     if (s.maxKg > lastingKg()) s.cooldownS = config::cooldownSeconds(heat);
     s.posM = core.referenced ? core.positionM : 0; s.mps = core.velocityMps; s.watts = row.watts; s.spm = row.strokesPerMinute;
     s.volts = f.voltage; s.driveC = f.fetC; s.motorC = f.motorC; s.loadPercent = drive.loadPercent;
+    s.distance = distance; s.elapsedMs = elapsedMs; s.distanceGoal = distanceGoal; s.secondsGoal = secondsGoal;
+    if (core.profile.mode == kinetiq::Mode::Ski) s.watts = tracker.last.watts;
     s.setId = setId; s.lastRep = tracker.last;
     s.counts = drive.counts; s.reps = counter.reps; s.busErrors = drive.busErrors;
     s.mode = rowing ? 5 : uint8_t(core.profile.mode) /* 5 = rowing, as in screen_link.h */; s.gear = row.gear; s.repTarget = repTarget; s.running = core.state == kinetiq::State::Running;
@@ -217,8 +231,15 @@ private:
   }
   float ropeMps() const { return core.feedback.turnsPerSecond * kinetiq::PI2 * config::DRUM_RADIUS_M * core.limits.payoutSign; }
   float ropeM() const { return (core.feedback.turns - core.zeroTurns) * kinetiq::PI2 * config::DRUM_RADIUS_M * core.limits.payoutSign; }
-  bool followsRange() const { using M = kinetiq::Mode; const M m = core.profile.mode; return m == M::Chain || m == M::Band || m == M::ReverseChain || m == M::Custom; }
+  bool followsRange() const { using M = kinetiq::Mode; const M m = core.profile.mode; return m == M::Chain || m == M::Band || m == M::ReverseChain || m == M::Custom || m == M::Mountain; }
   void endOfSet(uint32_t ms, float dt) {
+    if (!elapsedMs) sportStart = ms;
+    elapsedMs = ms - sportStart + 1;
+    if (!core.letGo && (core.profile.mode == kinetiq::Mode::Ski || core.profile.mode == kinetiq::Mode::Sled)) {
+      const float pos = ropeM();
+      if (pos > lastPos) { distance += pos-lastPos; lastPos = pos; }
+      else if (pos < lastPos-.003f) lastPos = pos;  // ignore encoder chatter
+    }
     const auto before = counter.reps;
     if (!rowing && !core.letGo) tracker.sample(ropeM(),ropeMps(),core.forceLb*kinetiq::NEWTONS_PER_LB);
     counter.step(ropeM());
@@ -232,6 +253,8 @@ private:
     homeStill = ropeM() < .05f && std::fabs(ropeMps()) < .02f ? homeStill + dt : 0;
     if (homeStill > 60 || (homeStill > 1 && ms - seenAt > PHONE_LOST_MS)) core.stop();
   }
+  float distance = 0, lastPos = 0;
+  uint32_t sportStart = 0, elapsedMs = 0; uint16_t distanceGoal = 0, secondsGoal = 0;
   RepTracker tracker; uint32_t setId = 0;
   RepCounter counter; uint16_t repTarget = 0;
   Hal& hal; bool rowing = false, easing = false, started = false, wasActive = false;

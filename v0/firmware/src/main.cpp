@@ -66,9 +66,9 @@ static void sendStatus() {
   static char b[700];
   snprintf(b, sizeof b,
     "{\"travelLimit\":%.3f,\"state\":\"%s\",\"problem\":\"%s\",\"refused\":\"%s\",\"zero\":%d,\"row\":%d,\"letGo\":%d,\"gate\":%d,\"eased\":%d,\"learn\":%d,\"kg\":%.1f,\"target\":%.1f,\"max\":%.1f,"
-    "\"m\":%.3f,\"mps\":%.2f,\"reps\":%u,\"watts\":%.0f,\"spm\":%.1f,\"volts\":%.0f,\"driveC\":%.0f,\"motorC\":%.0f,\"motorTempFitted\":%d,\"load\":%.0f,\"heat\":%.2f,\"cooldownS\":%u,\"counts\":%ld,\"busErrors\":%u,\"setId\":%u,\"mode\":%u}",
+    "\"m\":%.3f,\"mps\":%.2f,\"reps\":%u,\"watts\":%.0f,\"spm\":%.1f,\"volts\":%.0f,\"driveC\":%.0f,\"motorC\":%.0f,\"motorTempFitted\":%d,\"load\":%.0f,\"heat\":%.2f,\"cooldownS\":%u,\"counts\":%ld,\"busErrors\":%u,\"setId\":%u,\"mode\":%u,\"distance\":%.2f,\"goal\":%u,\"secondsGoal\":%u,\"elapsed\":%u}",
     config::MAX_TRAVEL_M, s.state, s.problem ? s.problem : "", s.refused ? s.refused : "", s.referenced, s.rowing, s.letGo, s.gate, s.eased, s.learning, s.kg, s.targetKg, s.maxKg,
-    s.posM, s.mps, unsigned(s.reps), s.watts, s.spm, s.volts, s.driveC, s.motorC, config::MOTOR_TEMP_FITTED, s.loadPercent, s.heat, unsigned(s.cooldownS), long(s.counts), unsigned(s.busErrors), unsigned(s.setId), unsigned(s.mode));
+    s.posM, s.mps, unsigned(s.reps), s.watts, s.spm, s.volts, s.driveC, s.motorC, config::MOTOR_TEMP_FITTED, s.loadPercent, s.heat, unsigned(s.cooldownS), long(s.counts), unsigned(s.busErrors), unsigned(s.setId), unsigned(s.mode), s.distance, unsigned(s.distanceGoal), unsigned(s.secondsGoal), unsigned(s.elapsedMs));
   web.send(200, "application/json", b);
 }
 static void receiveCommand() {
@@ -81,13 +81,23 @@ static void receiveCommand() {
   else if (op == "start") {
     c.op = Command::Op::Start; c.row = web.arg("mode") == "row"; c.kg = web.arg("kg").toFloat();
     if (!c.row && !kinetiq::parseMode(web.arg("mode").c_str(), c.mode)) { web.send(400, "text/plain", "mode"); return; }
+    auto number = [](const String& name, long low, long high, long fallback) {
+      if (!web.hasArg(name)) return fallback;
+      const String value = web.arg(name);
+      char* end; const long n = strtol(value.c_str(), &end, 10);
+      return *end || end == value.c_str() || n < low || n > high ? -1L : n;
+    };
+    const long cm = number("minCm",5,100,10), peak = number("peak",20,80,50);
+    const long goal = number("distanceGoal",0,10000,0), split = number("split",0,1,0);
+    const long seconds = number("secondsGoal",0,3600,0);
+    if (seconds<0 || cm<0 || peak<0 || goal<0 || split<0) { web.send(400,"text/plain","settings"); return; }
+    c.minCm=cm; c.peak=peak; c.distanceGoal=goal; c.secondsGoal=seconds; c.split=split;
     if (c.mode == kinetiq::Mode::Custom) {
       for (int i=0;i<5;i++) {
-        const String value = web.arg(String("p")+i);
-        char* end;
-        const long point = strtol(value.c_str(), &end, 10);
-        if (*end || point < 20 || point > 200) { web.send(400,"text/plain","curve"); return; }
-        c.curve.point[i] = uint8_t(point);
+        const long point = number(String("p")+i,20,200,-1);
+        const long back = c.split ? number(String("q")+i,20,200,-1) : point;
+        if (point<0 || back<0) { web.send(400,"text/plain","curve"); return; }
+        c.curve.point[i] = point; c.back.point[i] = back;
       }
     }
     if (web.hasArg("percent")) c.percent = web.arg("percent").toFloat();

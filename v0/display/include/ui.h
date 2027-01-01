@@ -270,8 +270,10 @@ private:
   }
   void drawSet(Canvas& c, uint32_t ms) {
     drawPage = Page::Set; char b[32]; (void)ms;
+    static const char* extended[] = {"","Mountain","Lighter return","Ski","Sled"};
+    const unsigned extra = look.flags >> 13;
     const char* line = look.is(Look::Easing) ? "Easing off" : look.is(Look::LetGo) ? "Handle released, reeling in" : look.refused[0] ? words(look.refused)
-      : look.is(Look::Gate) ? "Pull out to pick up the new weight" : look.is(Look::Eased) ? "Motor hot: weight eased" : look.is(Look::Learning) ? "First rep: measuring your range" : look.is(Look::Custom) ? "Custom" : look.is(Look::Damper) ? "Damper" : modeName(look.mode);
+      : look.is(Look::Gate) ? "Pull out to pick up the new weight" : look.is(Look::Eased) ? "Motor hot: weight eased" : look.is(Look::Learning) ? "First rep: measuring your range" : extra && extra <= 4 ? extended[extra] : look.is(Look::Custom) ? "Custom" : look.is(Look::Damper) ? "Damper" : modeName(look.mode);
     const bool loud = look.flags & (Look::LetGo | Look::Gate | Look::Eased) || look.refused[0];
     c.text(SMALL, 10, 22, line, loud ? ACCENT : SOFT);
     if (!loud && !look.is(Look::Learning)) {

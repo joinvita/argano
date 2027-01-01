@@ -4,7 +4,7 @@
 // (MAX_LB = 221, was 100) in valid() and configure(); ceilings of letGoMassKg (15, was 8) and quickLbPerSecond (100, was 60);
 // chain, band and reverse chain follow rangeLowM..rangeHighM (was 0..travelM), and reverse chain starts at the set weight and gets lighter
 // (was: starts heavier, ends at the set weight);
-// preflight also checks that speed and torque readings are fresh; thermalLb caps the pull after the mode's curve. Added custom curves and speed-dependent damping.
+// preflight also checks that speed and torque readings are fresh; thermalLb caps the pull after the mode's curve. Added custom curves, Mountain, lighter returns and sport modes.
 #pragma once
 #include <cmath>
 #include <cstdint>
@@ -14,7 +14,7 @@
 namespace kinetiq {
 constexpr float NEWTONS_PER_LB = 4.4482216153f;
 constexpr float PI2 = 6.28318530718f;
-enum class Mode { Standard, Eccentric, Chain, Band, ReverseChain, Custom = 7, Damper = 8 };  // 5 rowing and 6 idle are reserved in history
+enum class Mode { Standard, Eccentric, Chain, Band, ReverseChain, Custom = 7, Damper = 8, Mountain, Negative, Ski, Sled };  // 5 rowing and 6 idle are reserved in history
 enum class State { Disarmed, Arming, Running, Fault };
 inline const char* stateName(State s) {
   return s==State::Running?"running":s==State::Arming?"arming":s==State::Fault?"fault":"disarmed";
@@ -25,6 +25,10 @@ inline bool parseMode(const char* name, Mode& m) {
   for (int i=0;i<5;i++) if (!strcmp(name,names[i])) {m=static_cast<Mode>(i); return true;}
   if (!strcmp(name,"custom")) { m=Mode::Custom; return true; }
   if (!strcmp(name,"damper")) { m=Mode::Damper; return true; }
+  if (!strcmp(name,"mountain")) { m=Mode::Mountain; return true; }
+  if (!strcmp(name,"negative")) { m=Mode::Negative; return true; }
+  if (!strcmp(name,"ski")) { m=Mode::Ski; return true; }
+  if (!strcmp(name,"sled")) { m=Mode::Sled; return true; }
   return false;
 }
 struct Curve {
@@ -41,10 +45,30 @@ struct Curve {
 };
 struct Profile {
   Mode mode=Mode::Standard, returnMode=Mode::Standard;
-  Curve curve;
+  Curve curve, back;
+  bool split = false;
+  uint8_t peak = 50;
+  bool validShape() const {
+    return peak >= 20 && peak <= 80 && curve.valid() && (!split || back.valid()) &&
+      (mode != Mode::Negative || intensityPercent <= 80);
+  }
+  float shape(float x, bool reverse, float blend) const {
+    if (mode == Mode::Mountain) {
+      const float apex = peak*.01f;
+      const float height = x < apex ? x/apex : (1-x)/(1-apex);
+      return 1 + blend*height*intensityPercent*.01f;
+    }
+    const Curve& active = split && reverse ? back : curve;
+    return 1 + blend*(active.factor(x)-1);
+  }
   float peakFactor() const {
-    if (mode == Mode::Custom) return std::max(1.f,*std::max_element(curve.point,curve.point+5)*.01f);
-    return mode == Mode::Standard || mode == Mode::ReverseChain || mode == Mode::Damper ? 1.f : 1.f+intensityPercent*.01f;
+    if (mode == Mode::Custom) {
+      float high = 1; // learning rep
+      for (int i=0;i<5;i++) high = std::max(high,.01f*(split ? std::max(curve.point[i],back.point[i]) : curve.point[i]));
+      return high;
+    }
+    return mode == Mode::Mountain || mode == Mode::Eccentric || mode == Mode::Chain || mode == Mode::Band
+      ? 1.f+intensityPercent*.01f : 1.f;
   }
   bool sameReturn=true;
   float targetLb=0, intensityPercent=25, travelM=.8f;
@@ -53,6 +77,8 @@ struct Profile {
 inline float multiplier(Mode mode,float x,bool returning,float percent) {
   x=std::max(0.f,std::min(1.f,x)); const float i=percent/100.f;
   switch(mode) {
+    case Mode::Negative:return returning?std::max(.2f,1-i):1;
+    case Mode::Sled:return returning?.1f:1;
     case Mode::Eccentric:return returning?1+i:1;
     case Mode::Chain:return 1+x*i;
     case Mode::Band:return 1+std::pow(x,2.2f)*i;
@@ -224,9 +250,10 @@ public:
   int letGoLevel=letgo::DEFAULT_LEVEL;
   bool letGo=false;
   // CHANGED: the user's own range, measured by the caller. rangeBlend 0..1 fades chain, band and reverse chain in; 0 = plain weight.
+  float skiLb=0;
   float rangeLowM=0,rangeHighM=0,rangeBlend=0;
   float rangeShare() const {return std::max(0.f,std::min(1.f,(positionM-rangeLowM)/std::max(.05f,rangeHighM-rangeLowM)));}
-  float modePercent(Mode m) const {return m==Mode::Eccentric?profile.intensityPercent:profile.intensityPercent*rangeBlend;}
+  float modePercent(Mode m) const {return (m==Mode::Eccentric||m==Mode::Negative)?profile.intensityPercent:profile.intensityPercent*rangeBlend;}
   uint32_t letGoCount=0;
   const char* letGoWhy=nullptr;
   float letGoMps=0,letGoAtM=0,letGoLb=0,letGoSum=0,letGoMost=0,brakeLb=0;      // letGoMost: the highest share of the way to let go that a held rope reached
@@ -265,7 +292,7 @@ public:
   void stop() { forceLb=brakeLb=0; homing=letGo=false; if(state!=State::Fault)state=State::Disarmed; }
   bool configure(const Profile& p) {
     if(state!=State::Disarmed||!std::isfinite(p.targetLb)||p.targetLb<0||p.targetLb>Limits::MAX_LB||
-      !p.curve.valid()||!std::isfinite(p.intensityPercent)||p.intensityPercent<0||p.intensityPercent>100||
+      !p.validShape()||!std::isfinite(p.intensityPercent)||p.intensityPercent<0||p.intensityPercent>100||
       !std::isfinite(p.travelM)||p.travelM<.05f||p.travelM>3||p.repTarget>100) return false;
     if(limits.valid()&&(p.targetLb>forceLimitLb()||p.travelM>limits.maxTravelM))return false;
     profile=p; return true;
@@ -273,7 +300,7 @@ public:
   // A new resistance or curve during a set (owner, November 24, 2026). Same checks as configure; travel and rep target stay, and the pull moves there at the ramp.
   bool adjust(const Profile& p) {
     if(state!=State::Running||homing||letGo||!std::isfinite(p.targetLb)||p.targetLb<0||p.targetLb>forceLimitLb()||
-      !p.curve.valid()||!std::isfinite(p.intensityPercent)||p.intensityPercent<0||p.intensityPercent>100||
+      !p.validShape()||!std::isfinite(p.intensityPercent)||p.intensityPercent<0||p.intensityPercent>100||
       p.travelM!=profile.travelM||p.repTarget!=profile.repTarget) return false;
     profile=p; return true;
   }
@@ -451,7 +478,7 @@ public:
     if(profile.repTarget&&reps>=profile.repTarget){stop();return {};}
     Mode m=returning&&!profile.sameReturn?profile.returnMode:profile.mode;
     float factor = multiplier(m,rangeShare(),returning,modePercent(m));
-    if (m == Mode::Custom) factor = 1 + rangeBlend*(profile.curve.factor(rangeShare())-1);
+    if (m == Mode::Custom || m == Mode::Mountain) factor = profile.shape(rangeShare(),returning,rangeBlend);
     // Keep a light return tension. Maximum resistance at 1 m/s outward.
     if (m == Mode::Damper) factor = .1f + .9f*std::clamp(velocityMps,0.f,1.f);
     float desired=externalForceN>=0?externalForceN/NEWTONS_PER_LB:profile.targetLb*factor;
@@ -461,6 +488,8 @@ public:
       levelLb+=std::max(-step,std::min(step,profile.targetLb-levelLb));
       desired=levelLb*factor;
     }
+    // Ski stays on the strength path, including release detection and the weight ramp.
+    if (m == Mode::Ski) desired=std::min(desired,skiLb);
     desired=std::min(forceLimitLb(),desired);
     // Passive resistance still reels inward. Unload at the physical retracted end.
     if(externalForceN<0)desired*=std::max(0.f,std::min(1.f,positionM/(quick?softStartM:.04f)));

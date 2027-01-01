@@ -485,9 +485,60 @@ static void damper() {
   r.hold(-.25); r.run(.7); CHECK(fabs(r.m.status().kg-2)<.3);
   CHECK(!r.m.core.fault); r.op(Command::Op::Stop); r.run(1); CHECK(!r.s.on());
 }
+static void directionalModes() {
+  using namespace kinetiq;
+  Profile p; p.mode=Mode::Mountain; p.peak=30; p.intensityPercent=50;
+  CHECK(p.shape(0,false,1)==1 && p.shape(1,true,1)==1 && p.shape(.3f,false,0)==1);
+  CHECK(fabs(p.shape(.3f,true,1)-1.5f)<.001 && p.peakFactor()==1.5f);
+  p.peak=19; CHECK(!p.validShape()); p.peak=50;
+  p.mode=Mode::Negative; CHECK(p.peakFactor()==1 && multiplier(p.mode,.7f,true,50)==.5f);
+  p.intensityPercent=81; CHECK(!p.validShape());
+  Rig hot; hot.run(3); hot.op(Command::Op::FindZero); hot.run(14);
+  Command c; c.op=Command::Op::Start; c.kg=40; c.mode=Mode::Custom; c.split=true; c.back.point[1]=200;
+  hot.send(c); CHECK(!hot.m.core.active() && !strcmp(hot.m.status().refused,"motor_needs_rest"));
+  c.back.point[1]=19; hot.send(c); CHECK(!hot.m.core.active() && !strcmp(hot.m.status().refused,"bad_setting"));
+  for (auto m : {Mode::Mountain,Mode::Negative,Mode::Custom}) {
+    Rig r; r.zero(); r.hold(.5); r.run(1); r.hold(0); r.run(.4);
+    c.mode=m; c.split=m==Mode::Custom; c.back={{75,75,75,75,75}}; c.kg=20; r.send(c); r.run(6);
+    CHECK(r.m.status().learning==(m!=Mode::Negative));
+    r.hold(.5); r.run(.5); CHECK(fabs(r.m.status().kg-20)<.3); r.run(.5);
+    r.hold(-.5); r.run(1); r.hold(0); r.run(1.2);
+    r.hold(.5); r.run(.5); CHECK(fabs(r.m.status().kg-(m==Mode::Mountain?25:20))<.8);
+    r.run(.5); r.hold(-.5); r.run(.5);
+    CHECK(fabs(r.m.status().kg-(m==Mode::Mountain?25:15))<.8 && !r.m.core.fault);
+  }
+}
+static void sportModes() {
+  for (const char* sport : {"ski","sled"}) {
+    Rig r; r.zero(); Command c; c.op=Command::Op::Start; c.kg=15; c.distanceGoal=1; c.secondsGoal=5;
+    CHECK(kinetiq::parseMode(sport,c.mode)); const bool ski=c.mode==kinetiq::Mode::Ski;
+    if (ski) { c.drag=0; r.send(c); CHECK(!r.m.core.active()); c.drag=4; }
+    r.send(c); r.run(.4);
+    for (int i=0;i<3;i++) {
+      r.hold(.6); r.run(1); CHECK(r.m.status().kg>2 && r.m.status().kg<=15.01);
+      const float outward=r.m.status().distance;
+      r.hold(-.5); r.run(1); CHECK(fabs(r.m.status().distance-outward)<.03);
+      CHECK(r.m.status().kg<2 && !r.m.core.fault);
+    }
+    const Status s=r.m.status();
+    CHECK(fabs(s.distance-1.8)<.06 && s.distanceGoal==1 && s.elapsedMs>=6000 && s.secondsGoal==5 && s.running);
+    if (ski) CHECK(s.watts>0 && s.spm>0);
+    r.op(Command::Op::Stop); r.run(1); CHECK(!r.s.on() && r.m.status().distance==s.distance);
+  }
+}
+static void repThreshold() {
+  for (int cm : {5,10,20}) {
+    RepCounter reps; reps.start(0,cm); reps.step(.12f); reps.step(0);
+    CHECK(reps.reps==unsigned(cm<=10));
+  }
+  Rig r; r.zero(); Command c; c.op=Command::Op::Start; c.kg=5; c.minCm=4;
+  r.send(c); CHECK(!r.m.core.active()); c.minCm=101; r.send(c); CHECK(!r.m.core.active());
+  c.minCm=25; r.send(c); r.run(.5); r.hold(.2); r.run(1); r.hold(-.2); r.run(1);
+  CHECK(!r.m.status().reps);
+}
 static void newModeRelease() {
   using M = kinetiq::Mode;
-  for (auto mode : {M::Custom,M::Damper}) {
+  for (auto mode : {M::Custom,M::Damper,M::Mountain,M::Negative,M::Ski,M::Sled}) {
     Rig r; r.zero(); Command c; c.op=Command::Op::Start; c.kg=20; c.mode=mode;
     c.curve={{100,130,160,180,200}}; r.send(c); r.run(.4);
     r.hold(.5); r.run(1); r.hold(-.5); r.run(.9); r.hold(.5); r.run(1); r.hold(0); r.run(5);
@@ -496,9 +547,11 @@ static void newModeRelease() {
     int n = screen::write(line,look); screen::Reader reader; screen::Look decoded;
     for (int i=0;i<n;++i) reader.feed(line[i]);
     CHECK(n>0 && reader.parse(decoded) && decoded.running() && decoded.mode==0);
-    CHECK(decoded.is(mode==M::Custom ? screen::Look::Custom : screen::Look::Damper));
+    if (mode==M::Custom || mode==M::Damper) CHECK(decoded.is(mode==M::Custom ? screen::Look::Custom : screen::Look::Damper));
+    else CHECK((decoded.flags>>13)==int(mode)-8);
     Record log; log.id=1; log.mode=r.m.status().mode; char csv[192]; CHECK(log.valid()); log.csv(csv);
-    CHECK(strstr(csv,mode==M::Custom ? ",custom," : ",damper,"));
+    const char* names[]={",custom,",",damper,",",mountain,",",negative,",",ski,",",sled,"};
+    CHECK(strstr(csv,names[int(mode)-7]));
     r.s.hit=0; r.s.held=false; r.run(4);
     CHECK(r.s.hit>0 && r.s.hit<.45 && !r.m.core.fault);
   }
@@ -535,6 +588,7 @@ int main() {
   RUN(torqueWriteRejected); RUN(torqueReplyLostWhileEasing); RUN(stopNearExit); RUN(reelLimitRejected); RUN(motionFeedbackLost); RUN(hotWeightIncrease);
   RUN(missingMotorTemperature); RUN(moderateOverload); RUN(delayedRelease);
   RUN(hundredKilosLasts); RUN(heavyStopEases); RUN(fiveHeavyReps);
+  RUN(directionalModes); RUN(sportModes); RUN(repThreshold);
   RUN(customCurve); RUN(damper); RUN(newModeRelease); RUN(repAnalytics);
   RUN(letGoArrivesSlowly); RUN(pullStaysNearExit); RUN(answersLast); RUN(setFromTheScreen); RUN(modesFollowYourRange); RUN(repsAfterWalkingOut);
   if (failed) printf("\n%d CHECKS FAILED\n", failed); else printf("\nall passed\n");

@@ -12,6 +12,7 @@ inline screen::Look lookOf(const Status& s) {
   // Legacy screens still receive a valid weight set and can always STOP.
   if (s.mode == uint8_t(kinetiq::Mode::Custom)) l.flags |= L::Custom;
   if (s.mode == uint8_t(kinetiq::Mode::Damper)) l.flags |= L::Damper;
+  if (s.mode >= 9 && s.mode <= 12) l.flags |= uint16_t((s.mode-8) << 13);
   l.mode = s.mode > screen::ROW ? 0 : s.mode; l.gear = s.gear; l.repTarget = s.repTarget; l.reps = uint16_t(s.reps); l.kg = s.kg; l.targetKg = s.targetKg; l.maxKg = s.maxKg;
   l.ropeM = s.posM; l.mps = s.mps; l.watts = s.watts; l.spm = s.spm; l.heat = s.heat;
   snprintf(l.problem, sizeof l.problem, "%s", s.problem ? s.problem : ""); snprintf(l.refused, sizeof l.refused, "%s", s.refused ? s.refused : "");
