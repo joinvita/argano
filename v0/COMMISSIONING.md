@@ -16,10 +16,11 @@ Nobody has built this machine yet. You would be the first, so go slowly and stop
 3. During a pull, press Stop on the phone: it should fade in under half a second. Press the emergency stop: off at once.
 4. During a pull, press the ESP32's reset button: off within about 0.1 s.
 5. During a pull, unplug the RJ45: off within about 0.3 s.
-6. Turn off the phone's Wi-Fi during a set: the pull must **stay**, and end once the rope is home.
-7. Let go of the handle at 2 and then 5 kg. It must come in slowly and not slam.
+6. With the screen's cable unplugged, turn off the phone's Wi-Fi during a set: the pull must **stay**, and end once the rope is home.
+7. Let go of the handle at 2 and then 5 kg, first 10 cm and then 50 cm from the exit. It must come in slowly and not slam. Stop here if it arrives fast: the drive is not holding the lower speed limit near the exit.
+8. With the screen fitted: start, change the weight and press STOP on it. Then unplug its cable during a set: the pull must stay, and end once the rope is home.
 
-**Stage 2: 20 kg.** Repeat 2 to 7 at 10 and 20 kg. Inspect couplings and keys, level-wind, rope, drum and frame bolts after each session.
+**Stage 2: 20 kg.** Repeat 2 to 8 at 10 and 20 kg. Inspect the coupling, keys, drum nut and its bracket, rope, drum and frame bolts after each session.
 
 **Stage 3: 45 kg.** Only after several good sessions at stage 2. Repeat again at 30 and 45 kg, watching DC bus, motor load and temperatures.
 

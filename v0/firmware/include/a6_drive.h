@@ -26,7 +26,8 @@ public:
   static float permille(float drumNm) { return drumNm / config::GEAR_RATIO / config::MOTOR_RATED_NM * 1000; }
 
   // What the control loop wants. Torque is at the drum. reelMps = how fast the drive may let the motor reel in.
-  void command(float drumNm, float reelMps) { wantTorque = drumNm; wantReel = ropeRpm(reelMps); }
+  // keepPull: change the limit in mid-set without dropping the pull. Without it, a raised limit waits for zero torque.
+  void command(float drumNm, float reelMps, bool keep = false) { wantTorque = drumNm; wantReel = ropeRpm(reelMps); keepPull = keep; }
   bool wantsPump() const { return phase == Phase::SelfTestOn; }
   bool torqueIsZero() const { return sentTorque == 0; }
 
@@ -83,9 +84,12 @@ private:
       case 2: {
         turn = 3;
         // Raising the reel-in speed limit waits for zero torque; torque waits for a lowered limit. So Find zero is never fast.
-        const bool limitDiffers = wantReel != sentReel;
-        const int16_t t = limitDiffers ? 0 : int16_t(std::lround(permille(wantTorque)));
-        if (limitDiffers && sentTorque == 0) {
+        // In a set (keepPull) the limit only follows the rope near the exit: limit and torque then take turns, and the pull stays.
+        const bool limitDiffers = wantReel != sentReel, takeTurns = keepPull && !limitLast;
+        limitLast = false;
+        const int16_t t = limitDiffers && !keepPull ? 0 : int16_t(std::lround(permille(wantTorque)));
+        if (limitDiffers && (sentTorque == 0 || takeTurns)) {
+          limitLast = true;
           job = Job::ReelLimit; writing = wantReel; bus.write(lim.payoutSign < 0 ? 0x0347 : 0x0348, wantReel, us); return;
         }
         job = Job::Torque; writing = uint16_t(t); bus.write(0x0341, uint16_t(t), us); return;
@@ -159,5 +163,5 @@ private:
   ModbusMaster bus; kinetiq::Feedback& fb; const kinetiq::Limits& lim;
   Job job = Job::None; int step = 0, turn = 0, failures = 0; unsigned slow = 0;
   float wantTorque = 0, dropSeconds = 0; uint16_t wantReel = 0, sentReel = 0, writing = 0; int16_t sentTorque = 0;
-  int32_t origin = 0; bool haveOrigin = false; uint32_t testAt = 0, lastOk = 0;
+  int32_t origin = 0; bool haveOrigin = false, keepPull = false, limitLast = false; uint32_t testAt = 0, lastOk = 0;
 };

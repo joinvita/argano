@@ -6,5 +6,5 @@ tool to rebuild. For any other CAD program, use the STEP files in [assembly/](..
 
 - `main.asm.txt` puts the machine together and says how it moves.
 - `*.part.txt` describe one part each. The sizes you may want to change are the lines that start with `param`.
-- `*.test.txt` hold the settings of the two simulated load tests.
+- `*.test.txt` hold the settings of the three simulated load tests.
 - `try_it.tab.txt` is the demo scene.

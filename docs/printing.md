@@ -5,7 +5,7 @@
 | Printer | 256 x 256 mm bed, at least 255 mm in one direction for the two long covers |
 | Filament | ASA for the motor cover, PETG for the rest: about 0.8 kg in total |
 | Layers, walls, infill | 0.2 mm, 4 walls, 25% |
-| Supports | Yes, for the three covers |
+| Supports | Yes, for the three covers. None for the trim ring and display bracket |
 
 Use the [print plates](../v0/print-plates/) for the layout, or the [STL files](../v0/printed-parts/) for your own.
 

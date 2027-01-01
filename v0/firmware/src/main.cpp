@@ -3,11 +3,12 @@
 #include <WebServer.h>
 #include <WiFi.h>
 #include "machine.h"
+#include "screen_bridge.h"
 #include "secrets.h"
 #include "web_page.h"
 
 static_assert(sizeof(AP_PASSWORD) > 8, "Set AP_PASSWORD in include/secrets.h to 8 characters or more");
-constexpr int PIN_RS485_TX = 17, PIN_RS485_RX = 18, PIN_PUMP = 5, PIN_STOP = 6;
+constexpr int PIN_RS485_TX = 17, PIN_RS485_RX = 18, PIN_PUMP = 5, PIN_STOP = 6, PIN_SCREEN_TX = 15, PIN_SCREEN_RX = 16;
 
 struct BoardHal : Hal {
   bool level = false;
@@ -37,11 +38,23 @@ static void controlTask(void*) {
 // Another web page open on the phone cannot send this header without permission, so it cannot drive the machine.
 static bool ours() { if (web.hasHeader("X-Trainer")) return true; web.send(403, "text/plain", "no"); return false; }
 static bool post(const Command& c) { return xQueueSend(commands, &c, 0) == pdTRUE; }
+static Status now() { portENTER_CRITICAL(&lock); const Status s = latest; portEXIT_CRITICAL(&lock); return s; }
+
+// The screen has its own task: a slow phone must never delay a STOP pressed on the machine. Without a screen it just talks to nobody.
+static void screenTask(void*) {
+  static screen::Reader reader; static char line[screen::MAX_LINE]; uint32_t sent = 0;
+  for (;;) {
+    screen::Ask ask;
+    while (Serial2.available()) if (reader.feed(Serial2.read()) && reader.parse(ask)) post(commandOf(ask));
+    if (millis() - sent >= 100) { sent = millis(); const int n = screen::write(line, lookOf(now())); if (n && Serial2.availableForWrite() >= n) Serial2.write(reinterpret_cast<uint8_t*>(line), n); }
+    vTaskDelay(pdMS_TO_TICKS(5));
+  }
+}
 
 static void sendStatus() {
   if (!ours()) return;
   Command seen; post(seen);
-  Status s; portENTER_CRITICAL(&lock); s = latest; portEXIT_CRITICAL(&lock);
+  const Status s = now();
   static char b[700];
   snprintf(b, sizeof b,
     "{\"state\":\"%s\",\"problem\":\"%s\",\"refused\":\"%s\",\"zero\":%d,\"row\":%d,\"letGo\":%d,\"gate\":%d,\"eased\":%d,\"kg\":%.1f,\"target\":%.1f,\"max\":%.1f,"
@@ -74,6 +87,8 @@ void setup() {
   commands = xQueueCreate(8, sizeof(Command));
   // Above everything else on this core. If it stops for any reason, so do the pulses on PIN_PUMP, and the motor is off.
   xTaskCreatePinnedToCore(controlTask, "control", 8192, nullptr, 20, nullptr, 1);
+  Serial2.setTxBufferSize(512); Serial2.setRxBufferSize(512); Serial2.begin(screen::BAUD, SERIAL_8N1, PIN_SCREEN_RX, PIN_SCREEN_TX);
+  xTaskCreatePinnedToCore(screenTask, "screen", 4096, nullptr, 5, nullptr, 0);
   WiFi.mode(WIFI_AP); WiFi.softAP(AP_NAME, AP_PASSWORD);
   static const char* headers[] = {"X-Trainer"}; web.collectHeaders(headers, 1);
   web.on("/", HTTP_GET, [] { web.send_P(200, "text/html", PAGE); });

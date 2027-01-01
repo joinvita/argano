@@ -23,10 +23,10 @@ has passed every stage of [commissioning](v0/COMMISSIONING.md), and have someone
 2. **Keep the enable circuit.** The drive has no "stop if the controller goes quiet" setting, and would hold its last torque. The
    circuit in [v0/WIRING.md](v0/WIRING.md) is what switches the motor off.
 3. **Fit two emergency stops**, one on the machine and one where you stand. They cut the motor's torque, not the mains, so the
-   mains switch must be separate and lockable.
+   mains switch must be separate and lockable. STOP on the screen or phone is software: it is not an emergency stop.
 4. **Have the mains side done or checked by an electrician.** Earth the drive, motor, enclosure and metal frame, and use an RCD.
 5. **Fit the external brake resistor** before you go above 45 kg.
-6. **Put no printed part in the load path.** The printed covers only cover. The rollers, exit, drum, follower and plates are metal.
+6. **Put no printed part in the load path.** The printed covers only cover. The rollers, exit, drum, drum nut and plates are metal.
 7. **Go through the stages in order.** Each one has checks, and nobody should stand in line with the rope during them.
 8. **Look before every session.** Check the rope, the stop ball, the exit, the rollers and the four rack bolts. Replace a fuzzy,
    flat, glazed or cut rope at once.
@@ -34,11 +34,11 @@ has passed every stage of [commissioning](v0/COMMISSIONING.md), and have someone
 
 ## What has been checked, and what has not
 
-Checked by calculation or simulation: the drum shaft and the rope exit at the motor's peak force, the firmware's limits and faults
-against a simulated drive, and that the parts do not collide as they move.
+Checked by calculation or simulation: the parts that carry load ([mechanics](docs/mechanics.md#strength)), the firmware's limits and
+faults against a simulated drive, and that the parts do not collide as they move.
 
-Not checked: the plates, bolts, keys, the clamp on your rack, wear, metal fatigue, the blow when a handle is let go, and anything
-on real hardware. [v0/KNOWN_ISSUES.md](v0/KNOWN_ISSUES.md) has the full list.
+Not checked: wear of the drum and its nut, the blow of a dropped handle beyond a rough estimate, your rack, and anything on real
+hardware. No engineer has reviewed any of it. [v0/KNOWN_ISSUES.md](v0/KNOWN_ISSUES.md) has the full list.
 
 ## No warranty
 

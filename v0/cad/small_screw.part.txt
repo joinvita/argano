@@ -1,0 +1,17 @@
+partdown 3
+part "Small screw" {
+  material "304 stainless"
+  color "#c3c8cd"
+  bought
+  param d = 4 mm in 3..6 mm "Thread"
+  param long = 25 mm in 6..30 mm "Length"
+  param head_d = 7 mm in 5..12 mm "Head"
+  param head_h = 4 mm in 1.5..6 mm "Head height"
+  designation "Socket screw M{d / 1 mm} × {long / 1 mm} mm"
+  sketch head_plan on xy { head = circle(d: head_d) }
+  head = extrude(head_plan, head_h)
+  socket = hole(head.top, at: [0, 0], d: head_d * 0.4, depth: head_h * 0.5)
+  sketch rod_plan on xy { rod = circle(d: d) }
+  rod = extrude(rod_plan, long, down: true)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

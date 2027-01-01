@@ -16,6 +16,22 @@ Check every terminal number against the manual that came with *your* drive.
 
 115200 baud, 8N1, station 1: the drive's factory settings.
 
+## Screen
+
+Waveshare ESP32-S3-Touch-LCD-2.8, by its 12-pin connector:
+
+| ESP32-S3 (machine) | Screen |
+|---|---|
+| 5V | VBUS |
+| GND | GND |
+| GPIO15 (TX) | RXD (GPIO44) |
+| GPIO16 (RX) | TXD (GPIO43) |
+
+- The screen draws its power from the same 5 V supply: use one that gives 1 A or more.
+- **Unplug this cable before you plug USB into the screen**, so that two supplies never meet.
+- Without a screen, leave the two pins open.
+- If the screen fails or its cable breaks, a running set carries on and ends when the rope is home, like a phone that drops off Wi-Fi. The emergency stop does not depend on it.
+
 ## Enable: the part that makes it safe
 
 The drive has no "stop if the controller goes quiet" setting, and would hold its last torque. So the motor may run only while the control loop keeps toggling GPIO5.

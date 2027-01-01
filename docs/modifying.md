@@ -20,9 +20,14 @@ features in your own CAD program.
 
 ## Another rope
 
-The groove fits 3 mm rope. For another size, the groove's pitch, the follower's teeth and the drum's travel all change together. Keep
+The groove fits 3 mm rope. For another size, the groove's pitch, the drum nut's thread and the drum's travel all change together. Keep
 the rope in a single layer, because the firmware calculates the force from one drum radius.
 
 ## Without the screen
 
-Leave it out. The firmware does not use it. Close the window in the motor cover or print a blank plate for it.
+Leave it out. The phone page does everything the screen does. Close the window in the motor cover or print a blank plate for it.
+
+## Another screen
+
+Change the pins and chips in `v0/display/include/board.h`. The pages are drawn for 320 x 240 pixels. Then change the window in
+`motor_cover.part.txt` and the `display_bracket.part.txt`.

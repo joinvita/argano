@@ -19,8 +19,9 @@ Stop here if the drive does not behave as described. You have not paid for any m
 | Size | In the model | Measure it on |
 |---|---|---|
 | Motor length | 126 mm | Your motor. The motor cover depends on it |
-| Gearbox pilot and bolt circle | 80 mm and 100 mm, 4 x M6 | Your gearbox. The motor plate depends on them |
-| Gearbox output shaft | 22 mm, with a 6 mm key | Your gearbox. The drum shaft's socket depends on it |
+| Gearbox pilot and bolt circle | 80 mm and 100 mm, 4 x M6 | Your gearbox. They match its datasheet, but the motor plate depends on them |
+| Gearbox output shaft | 22 mm, with a 6 mm key | Your gearbox. It matches the datasheet, but the drum shaft's socket depends on it |
+| Screen | Glass 73.1 x 50.5 mm, four holes 60 x 41 mm apart | Your screen, before you print the motor cover and the bracket |
 | Rack upright | 75 x 75 mm | Your rack. The clamp bolts depend on it |
 | Hole in the upright | 15.5 mm pin | Your rack. The pin and the back plate's hole depend on it |
 
@@ -29,7 +30,7 @@ If something differs, change it first: see [modifying](../docs/modifying.md).
 ## 3. Make the parts
 
 Order the metal from [made-parts/](made-parts/), and print the covers from [printed-parts/](printed-parts/). Put every metal part
-together once without rope or grease. The drum must slide freely along the whole key.
+together once without rope or grease. The drum must slide freely along both keys, and turn freely through the whole nut.
 
 ## 4. Assemble it
 
@@ -37,43 +38,45 @@ together once without rope or grease. The drum must slide freely along the whole
 
 1. Press the 6007 bearing into the motor plate, from the drum side.
 2. Push the shaft into it from the drum side, until its collar touches the bearing.
-3. Lay the 6 x 6 x 171 mm key in the shaft's long groove and grease it.
+3. Lay the two 6 x 6 x 171 mm keys in the shaft's two long grooves and grease them.
 4. Put the rope through the small hole in the drum's right flange, from the groove side, and round the hole's edges first. Tie a stopper knot and pull it tight. The knot must sit fully inside the 10 mm recess and must not pass through the hole.
-5. Slide the drum onto the shaft and key, with the rope hole on the right.
-6. Press the 6203 bearing into the end plate and push it onto the right end of the shaft.
+5. Screw the bronze nut to its bracket with four M4 x 16 screws, their heads in the nut's recesses.
+6. Grease the nut. Screw the drum's plain end into it from the nut's side, until the drum sticks out of the bracket.
+7. Slide drum, nut and bracket together onto the shaft and keys: bracket first, rope hole on the right.
+8. Press the 6203 bearing into the end plate and push it onto the right end of the shaft.
 
 **Back plate**
 
-7. Put the rack pin through the back plate from the front, so that its head sits in the recess.
-8. Screw the bronze follower over it with two M5 screws. It also holds the pin in.
-9. Lower the shaft with its two side plates onto the back plate. The follower's four teeth must sit in the drum's groove. Turn the shaft by hand until they do.
-10. Fit the four M8 x 25 countersunk screws from behind.
-11. Turn the shaft by hand: the drum must move sideways without binding. Stop if it does not.
+9. Put the rack pin through the back plate from the front, so that its head sits in the recess. Fit the two M4 x 8 button screws beside it: their heads keep the pin in.
+10. Lower the shaft, its two side plates and the nut bracket onto the back plate.
+11. Fit the four M8 x 25 countersunk screws from behind, and leave the two M6 x 16 socket screws of the nut bracket finger-tight.
+12. Turn the shaft by hand through the drum's whole travel, so that the bracket finds its place. Then tighten its two screws to 8 N·m and turn again. The drum must move sideways without binding. Stop if it does not.
 
 **Rope exit**
 
-12. Press two 6000 bearings into each roller. Fit the rollers in the nose with the two 10 x 60 mm pins, and lock each pin with its M5 set screw.
-13. Press the two 6812 bearings into the front plate, one from each side.
-14. Push the nose through from the front, with the 4 mm spacer between the bearings. Screw the ring on from behind with three M5 screws. The nose must turn freely without rattling.
+13. Press two 6000 bearings into each roller. Fit the rollers in the nose with the two 10 x 60 mm pins, and lock each pin with its M5 set screw.
+14. Press the two 6812 bearings into the front plate, one from each side.
+15. Push the nose through from the front, with the 4 mm spacer between the bearings. Screw the ring on from behind with three M5 screws. The nose must turn freely without rattling.
 
 **Close the frame**
 
-15. Wind the rope onto the drum, in the groove and in one layer. About 2 turns must always stay on.
-16. Lead the free end through the ring and out between the two rollers.
-17. Fit the front plate with four M8 x 30 screws.
-18. Fit the steel-cored stop ball, then the swivel and the handle. The ball must be larger than the gap between the rollers.
+16. Wind the rope onto the drum, in the groove and in one layer. About 2 turns must always stay on.
+17. Lead the free end through the ring and out between the two rollers.
+18. Fit the front plate with four M8 x 30 screws.
+19. Fit the rubber-covered, steel-cored stop ball, then the swivel and the handle. The ball must be larger than the gap between the rollers.
 
 **Motor, earth and covers**
 
-19. Leave the gearbox and motor off until stage 0 says to fit them. Then push the gearbox shaft and its key into the drum shaft's socket, and fit four M6 bolts.
-20. Connect the earth cable to the M5 hole at the back plate's motor end. Check with a meter that every metal part is connected to earth.
-21. Mount the controller and the stop button, and lead the cables through the hole in the end plate.
-22. Fit the covers with twelve M4 x 12 screws.
+20. Leave the gearbox and motor off until stage 0 says to fit them. Then push the gearbox shaft and its key into the drum shaft's socket, and fit four M6 bolts.
+21. Connect the earth cable to the M5 hole at the back plate's motor end. Check with a meter that every metal part is connected to earth.
+22. Mount the controller and the stop button, and lead the cables through the hole in the end plate.
+23. Flash the screen and test it on the table. Put it face down into the recess of the motor cover's window, lay the printed bracket on its back, and fit four M3 x 10 screws gently: they only hold the screen. Lead its cable to the controller, away from the motor's cables.
+24. Fit the covers with twelve M4 x 12 screws.
 
 ## 5. Hang it on the rack
 
 Bolt the rack to the floor. With two people, put the pin into a hole of the upright. Then fit the clamp plate behind the upright with
-four M10 x 100 bolts, grade 8.8, with washers.
+four M10 x 100 bolts, grade 8.8, with washers. Tighten them in a cross to **25 N·m**, not more: the plate would bend.
 
 ## 6. Bring it to life
 

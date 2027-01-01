@@ -1,14 +1,14 @@
 <p align="center"><img src="docs/img/hero.webp" alt="Argano: a dark, slim box with a screen, a swivelling rope exit, a bar handle and a red stop button. CAD picture" width="100%"></p>
 
 <h1 align="center">Argano</h1>
-<p align="center"><b>An open-source digital cable machine: 100 kg in sets, for about €980 in parts.</b><br>
+<p align="center"><b>An open-source digital cable machine: 100 kg in sets, for about €1,070 in parts.</b><br>
 <a href="v0/BUILD.md">Build</a> · <a href="v0/BOM.md">Parts &amp; cost</a> · <a href="v0/firmware/">Firmware</a> · <a href="docs/mechanics.md">Mechanics</a> · <a href="docs/roadmap.md">Roadmap</a> · <a href="SAFETY.md">Safety</a></p>
 
 An industrial servo motor turns a rope drum through a gearbox, and software sets the resistance. It hangs on a rack upright and
-is controlled from a phone. *Argano* is Italian for winch.
+is controlled from its own touch screen or a phone. *Argano* is Italian for winch.
 
 > **Status: a design that nobody has built.** The CAD is complete, the firmware compiles and passes its tests against a
-> simulated motor and rope, and two parts pass simulated load tests. Nothing has been made, wired or load-tested, so every
+> simulated motor and rope, and the parts that carry load pass hand calculations or a simulated load test. Nothing has been made, wired or load-tested, so every
 > number here is a calculation and not a rating.
 >
 > **This machine runs on mains voltage and can pull hard enough to injure you badly.** Read [SAFETY.md](SAFETY.md) first, and
@@ -25,6 +25,7 @@ is controlled from a phone. *Argano* is Italian for winch.
 | Metal parts | [v0/made-parts/](v0/made-parts/): a STEP of each, with materials and proposed fits |
 | Printed covers | [v0/printed-parts/](v0/printed-parts/): STL and STEP, and [ready print plates](v0/print-plates/) (3MF) |
 | Firmware | [v0/firmware/](v0/firmware/): for the ESP32-S3, with the phone page and tests |
+| Screen | [v0/display/](v0/display/): the program for the touch screen |
 | Parts list | [v0/BOM.md](v0/BOM.md) ([CSV](v0/bom.csv)) |
 | Known issues | [v0/KNOWN_ISSUES.md](v0/KNOWN_ISSUES.md): what is assumed, missing or unproven |
 
@@ -33,7 +34,7 @@ is controlled from a phone. *Argano* is Italian for winch.
 1. **Read the warnings.** [SAFETY.md](SAFETY.md) and [v0/KNOWN_ISSUES.md](v0/KNOWN_ISSUES.md).
 2. **Buy the electronics only.** Confirm that the servo kit is the RS485 version, 220 V, without brake.
 3. **Test on a table.** Flash the [firmware](v0/firmware/) and do stage 0 of [commissioning](v0/COMMISSIONING.md). In this stage the firmware asks the motor for no torque.
-4. **Measure the real motor and gearbox.** Compare them with the model before you pay for metal: three sizes are assumptions.
+4. **Measure the real motor and gearbox.** Compare them with the model before you pay for metal: the motor's length is still an assumption.
 5. **Order the metal and print the covers.** [v0/made-parts/](v0/made-parts/) and [v0/printed-parts/](v0/printed-parts/).
 6. **Assemble and wire it.** [v0/BUILD.md](v0/BUILD.md) and [v0/WIRING.md](v0/WIRING.md).
 7. **Raise the weight in stages.** 5, 20, 45, then 100 kg, with the checks at each stage.
@@ -42,9 +43,16 @@ is controlled from a phone. *Argano* is Italian for winch.
 
 | | |
 |---|---|
-| ![The drum on its shaft, the bronze follower behind it and the rope exit in front](docs/img/drum-and-exit.webp) | ![Front, back, underside and end view](docs/img/views.webp) |
+| ![The drum on its shaft, the bronze nut that guides it and the rope exit in front](docs/img/drum-and-exit.webp) | ![Front, back, underside and end view](docs/img/views.webp) |
 
-<sub>All pictures are CAD renders. The screen is optional, and the firmware does not drive it yet.</sub>
+<sub>All pictures are CAD renders. The screen is optional: the phone page does the same.</sub>
+
+## The screen
+
+<p align="center"><img src="docs/img/screen.webp" alt="Six pages of the touch screen: choosing a weight, holding start, a set with reps and weight, a heavier weight waiting, the resistance modes, and rowing" width="90%"></p>
+
+A 2.8 inch touch screen on the front sets the weight (swipe, tap or one of three presets), the mode and a rep limit, and shows the set.
+Starting needs a held press. STOP works the moment you touch it. These pictures come from the real screen program, run on a computer.
 
 ## What it does
 
@@ -52,7 +60,7 @@ is controlled from a phone. *Argano* is Italian for winch.
 - **Resistance modes.** Constant, heavier on the way back, chain, band, reverse chain and rowing.
 - **A rope that always leaves from the middle.** The groove in the drum is also the screw that slides it along its shaft, so there is no separate rope guide to drive.
 - **Adjustable position.** It mounts level or upright on a 75 mm rack upright, and the exit turns to follow the pull.
-- **Local control.** The machine makes its own Wi-Fi network and serves the page your phone opens. There is no account, app or cloud.
+- **Local control.** Use the screen, or your phone: the machine makes its own Wi-Fi network and serves the page. There is no account, app or cloud.
 - **A motor that needs a heartbeat.** If the controller stops for any reason, its pulses stop and the motor switches off.
 
 ## The numbers
@@ -66,7 +74,7 @@ is controlled from a phone. *Argano* is Italian for winch.
 | Motor | 1 kW StepperOnline A6 servo, 5:1 planetary gearbox |
 | Controller | ESP32-S3, RS485 to the drive |
 | Power | 230 V single phase |
-| Parts cost | About €980, mostly estimates; about €390 of that is machined metal |
+| Parts cost | About €1,070, mostly estimates; about €455 of that is machined metal |
 
 ## Three projects, one machine
 
@@ -77,7 +85,7 @@ Argano combines ideas from three open projects. This is what each contributed:
 | Motor and drive | Hobby motor, ODrive Pro | 2 motors, 2 ODrives | Industrial A6 servo kit | **A6 servo kit, 1 kW** |
 | Gearing | None | Planetary on one motor | None | **5:1 planetary** |
 | Power | Battery | Battery | Mains | **Mains** |
-| Controller | Raspberry Pi and ESP32 | 2 x ESP32 | ESP32 | **One ESP32** |
+| Controller | Raspberry Pi and ESP32 | 2 x ESP32 | ESP32 | **One ESP32**, and one in the screen |
 | What Argano uses | The control core, and its slim look as a guide | Rowing, and easing into a heavier weight | The idea of an industrial servo with an ESP32 | |
 
 The comparison describes those projects as they were on January 1, 2027. Argano is a separate project, and none of their makers
@@ -90,11 +98,13 @@ has checked or endorsed it. Credits and licences are in [CREDITS.md](CREDITS.md)
 | [v0/](v0/) | Everything for building version 0 |
 | [docs/](docs/) | [Mechanics](docs/mechanics.md), [firmware setup](docs/firmware-setup.md), [printing](docs/printing.md), [modifying](docs/modifying.md), [roadmap](docs/roadmap.md) and the pictures |
 | [tools/sizing.py](tools/sizing.py) | Calculates force and speed for other gear ratios and drums |
+| [tools/strength.py](tools/strength.py) | Hand calculations of the parts that carry load |
 | [SAFETY.md](SAFETY.md) | Read before building or powering anything |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to help |
 | [CREDITS.md](CREDITS.md), [LICENSE.md](LICENSE.md), [LICENSES/](LICENSES/) | Sources and licences |
 
 ## Licence
 
-Hardware under CERN-OHL-S-2.0, documentation under CC BY-SA 4.0, firmware under GPL-3.0 with two MIT files. Details are in
+Hardware under CERN-OHL-S-2.0, documentation under CC BY-SA 4.0, firmware under GPL-3.0 with two MIT files
+and one font under the OFL. Details are in
 [LICENSE.md](LICENSE.md).

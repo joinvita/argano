@@ -23,6 +23,7 @@ struct Status {
   bool referenced = false, homing = false, rowing = false, letGo = false, gate = false, eased = false;
   float heat = 0, kg = 0, targetKg = 0, maxKg = 0, posM = 0, mps = 0, watts = 0, spm = 0, volts = 0, driveC = 0, motorC = 0, loadPercent = 0;
   int32_t counts = 0; uint32_t reps = 0, busErrors = 0;
+  uint8_t mode = 0, gear = 5; uint16_t repTarget = 0; bool running = false;   // what the current set was started with
 };
 
 class Machine {
@@ -32,7 +33,9 @@ public:
 
   void command(const Command& c, uint32_t ms) {
     using Op = Command::Op;
-    seenAt = ms; refused = nullptr;
+    seenAt = ms;
+    if (c.op == Op::Seen) return;          // the phone and the screen both send these: they must not wipe each other's answers
+    refused = nullptr; refusedAt = ms;
     switch (c.op) {
       case Op::Seen: return;
       case Op::Stop: core.stop(); return;                    // tick() eases the pull off
@@ -67,6 +70,7 @@ public:
     started = true; lastUs = us;
     drive.poll(us, ms);
     warm(dt);
+    if (refused && ms - refusedAt > 4000) refused = nullptr;
     const bool was = wasActive, wasHoming = core.homing;   // from the last tick: Stop arrives between ticks
     core.heartbeat(ms);      // the "host" is this board. A phone that drops off Wi-Fi must not cut the pull in mid-rep.
     if (core.state == kinetiq::State::Running && !core.homing) endOfSet(ms, dt);
@@ -83,7 +87,13 @@ public:
         reel = std::fabs(out.velTurns) * kinetiq::PI2 * config::DRUM_RADIUS_M;
         torque = out.velocity ? -core.limits.payoutSign * core.driveTorqueLimit() : 0;
       }
-      easing = false; lastTorque = core.homing ? 0 : torque;
+      else {
+        reel = reelLimit();
+        // Handle gone: hold the drum back with all the drive allows (PAYOUT_TORQUE_PERMILLE), only while it still comes in too fast.
+        const float over = -ropeMps() - config::REEL_EXIT_MPS;
+        if (core.letGo && over > 0) torque = core.limits.payoutSign * std::min(1.f, over / .2f) * pushNm();
+      }
+      easing = false; lastTorque = core.homing || core.letGo ? 0 : torque;
     } else {
       if (was) { easeS = std::max(.4f, std::fabs(lastTorque) / config::DRUM_RADIUS_M / 9.80665f / 125);   // 0.4 s, up to 0.8 s at 100 kg
         easing = lastTorque != 0 && gentle(core.fault); easeFor = 0; }
@@ -97,7 +107,7 @@ public:
       if (!easing) lastTorque = 0;
     }
     wasActive = core.active();
-    drive.command(torque, reel);
+    drive.command(torque, reel, core.active() && !core.homing && !wasHoming);
     if ((core.active() || easing || drive.wantsPump()) && hal.stopClosed()) hal.pumpEdge();
   }
 
@@ -110,6 +120,7 @@ public:
     s.posM = core.referenced ? core.positionM : 0; s.mps = core.velocityMps; s.watts = row.watts; s.spm = row.strokesPerMinute;
     s.volts = f.voltage; s.driveC = f.fetC; s.motorC = f.motorC; s.loadPercent = drive.loadPercent;
     s.counts = drive.counts; s.reps = counter.reps; s.busErrors = drive.busErrors;
+    s.mode = rowing ? 5 : uint8_t(core.profile.mode) /* 5 = rowing, as in screen_link.h */; s.gear = row.gear; s.repTarget = repTarget; s.running = core.state == kinetiq::State::Running;
     return s;
   }
   bool isEasing() const { return easing; }
@@ -131,6 +142,12 @@ private:
     if (core.feedback.axisState != 1) return "drive_not_idle";
     if (std::fabs(ropeMps()) > .02f) return "rope_moving";
     return nullptr;
+  }
+  static float pushNm() { return config::PAYOUT_TORQUE_PERMILLE / 1000.f * config::MOTOR_RATED_NM * config::GEAR_RATIO; }
+  // Steps of 0.1 m/s, so the drive is not sent a new limit on every look.
+  float reelLimit() const {
+    const float v = config::REEL_EXIT_MPS + config::REEL_SLOPE * std::max(0.f, ropeM());
+    return std::min(config::REEL_IN_MPS, std::floor(v * 10 + 1e-3f) / 10);
   }
   void setLevel(float kg) { auto p = core.profile; p.targetLb = std::min(std::min(kg, capKg) * config::KG_TO_LB, core.forceLimitLb()); core.adjust(p); }
   // The weight the motor can hold for as long as you like, with 10% to spare.
@@ -160,5 +177,5 @@ private:
   }
   RepCounter counter; uint16_t repTarget = 0;
   Hal& hal; bool rowing = false, easing = false, started = false, wasActive = false;
-  float heat = config::HEAT_START /* unknown after a restart: assume warm */, capKg = 1e6f, easeS = .4f, lastTorque = 0, easeFor = 0, homeStill = 0; uint32_t lastUs = 0, seenAt = 0; const char* refused = nullptr;
+  float heat = config::HEAT_START /* unknown after a restart: assume warm */, capKg = 1e6f, easeS = .4f, lastTorque = 0, easeFor = 0, homeStill = 0; uint32_t lastUs = 0, seenAt = 0, refusedAt = 0; const char* refused = nullptr;
 };

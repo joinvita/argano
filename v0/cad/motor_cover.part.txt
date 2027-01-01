@@ -20,9 +20,16 @@ part "Motor cover" {
   bottom_vents = cut(bottom_vent_plan, depth: 8 mm)
   sketch front_vent_plan on channel.front { slots = repeat(slot(from: [-10 mm, 0], to: [10 mm, 0], width: 5 mm), at: row(from: [-360 mm, -46 mm], to: [-360 mm, 26 mm], count: 7)) }
   front_vents = cut(front_vent_plan, depth: 8 mm)
-  // Window for the weight display
-  sketch window_plan on channel.front { window = rect(92 mm, 58 mm, center: [-238 mm, -10 mm], corner: 7 mm) }
+  // The display's glass lies behind a thin lip, which frames the picture
+  sketch window_plan on channel.front { window = rect(64 mm, 48 mm, center: [-238 mm, -10 mm], corner: 3 mm) }
   window = cut(window_plan, depth: 8 mm)
+  sketch pocket_plan on xz(68.8 mm) { pocket = rect(73.7 mm, 51.2 mm, center: [-238 mm, -10 mm], corner: 2.2 mm) }
+  pocket = cut(pocket_plan, depth: 3 mm)
+  window_edge = chamfer(edges(channel.front, window.walls), 0.8 mm)
+  // Posts for the bracket that holds the display from behind
+  sketch post_plan on xz(58.3 mm) { posts = repeat(circle(d: 8 mm), at: [[-282 mm, -30 mm], [-194 mm, -30 mm], [-282 mm, 10 mm], [-194 mm, 10 mm]]) }
+  posts = extrude(post_plan, 9.5 mm)
+  post_holes = hole(posts.start, at: [[282 mm, -30 mm], [194 mm, -30 mm], [282 mm, 10 mm], [194 mm, 10 mm]], d: 2.6 mm, depth: 9 mm)
   // Motor cables leave here, toward the drive box
   cable_holes = hole(channel.bottom, at: [[-380 mm, -10 mm], [-380 mm, 20 mm]], d: 14 mm)
   // Goes through the top and bottom walls alike

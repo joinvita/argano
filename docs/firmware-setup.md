@@ -24,6 +24,19 @@ A new build is **locked**: the firmware will not run a set. Follow [commissionin
 | `BRAKE_WATTS`, `BRAKE_OHMS` | `include/machine_config.h` | Your external brake resistor |
 | `MOTOR_TEMP_FITTED` | `include/machine_config.h` | Set it to `false` if the drive shows no believable motor temperature |
 
+## The screen
+
+The screen is a second ESP32 with its own program. Flash it over its own USB port, **with the cable to the machine unplugged**:
+
+```sh
+cd v0/display
+pio run -t upload
+```
+
+Then connect it as in [wiring](../v0/WIRING.md#screen). Both programs must come from the same version of this repository: if they do not
+match, the screen says so and does nothing else. See [v0/display](../v0/display/).
+
 ## Tests
 
-`v0/firmware/test/run.sh` needs only a C++ compiler. It runs the whole control program against a simulated drive, motor and rope.
+`v0/firmware/test/run.sh` needs only a C++ compiler. It runs the whole control program against a simulated drive, motor and rope,
+including a set started from the screen. `v0/display/test/run.sh` tests the screen on its own.

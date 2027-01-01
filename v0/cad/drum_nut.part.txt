@@ -1,0 +1,13 @@
+partdown 3
+part "Drum nut" {
+  material "CuSn8 bronze" (density: 8800 kg/m3, modulus: 110 GPa, yield: 280 MPa)
+  color "#c8963e"
+  made by turn
+  // A round-thread nut in the empty groove beside the rope. It stands still, so the turning drum screws itself sideways
+  sketch plan on yz(-19.5 mm) { ring = circle(d: 65 mm) - circle(d: 43.8 mm) }
+  ring = extrude(plan, 17.3 mm)
+  thread = tube(along: helix(d: 43.1 mm, pitch: 3.5 mm, turns: 3.6, about: place(origin: [-16.625 mm, 0, 0], z: [1, 0, 0], x: [0, 1, 0])), d: 2.9 mm)
+  screws = hole(ring.end, at: ring(center: [0, 0], d: 55 mm, count: 4, start: 45 deg), d: 4.5 mm, counterbore_d: 8 mm, counterbore_depth: 4.5 mm)
+  frame seats = spin(place(origin: [-6.7 mm, 19.445 mm, 19.445 mm], z: [1, 0, 0], x: [0, 1, 0]), count: 4, about: x)
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

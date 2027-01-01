@@ -16,6 +16,8 @@ board or moved a motor.
 | `include/row_mode.h`, `weight_gate.h` | Rowing, and easing into the weight, from Open Workout System |
 | `include/rep_counter.h` | Counts reps from any starting position |
 | `include/web_page.h` | The phone page |
+| `include/screen_link.h` | The text lines between the machine and its [screen](../display/); both programs use this file |
+| `include/screen_bridge.h` | Turns those lines into commands and status |
 | `test/` | Tests that run on a computer |
 
 ```sh

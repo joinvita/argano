@@ -14,7 +14,7 @@
 namespace config {
 // Mechanics
 constexpr float GEAR_RATIO     = 5.0f;     // in-line planetary gearbox
-constexpr float DRUM_RADIUS_M  = 0.0215f;  // 40 mm drum + half of a 3 mm rope, SINGLE LAYER
+constexpr float DRUM_RADIUS_M  = 0.0215f;  // bottom of the groove (20 mm) + half of a 3 mm rope, SINGLE LAYER
 constexpr float MAX_TRAVEL_M   = 2.5f;
 // A6M80-1000H2A1-M17 (drive manual, motor data table)
 constexpr float MOTOR_RATED_NM = 3.18f;
@@ -24,6 +24,8 @@ constexpr uint16_t BRAKE_WATTS = 300, BRAKE_OHMS = 40;
 // Speeds, at the rope
 constexpr float MAX_ROPE_MPS   = 2.2f;     // faster trips. 4886 rpm at the motor, which is rated 3000 and allows 6000
 constexpr float REEL_IN_MPS    = 1.2f;     // limit held by the DRIVE, so it still works if the ESP32 dies
+// Close to the exit the drive's limit comes down, so a dropped handle arrives slowly: REEL_EXIT_MPS at the exit, REEL_SLOPE more per metre out.
+constexpr float REEL_EXIT_MPS  = 0.3f, REEL_SLOPE = 4.0f;
 // Torque the motor may use to push the rope OUT (braking a released handle). Small on purpose.
 constexpr uint16_t PAYOUT_TORQUE_PERMILLE = 100;
 // Does U40.31 read a believable motor temperature on your motor? If not: false, and the core holds the machine to 9 kg (20 lb).

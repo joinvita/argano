@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Runs the real firmware logic against a simulated A6 drive (registers, CRC, timing) and a simulated rope.
 #include "machine.h"
+#include "screen_bridge.h"
+#include "ui.h"
 #include <cstdio>
 #include <deque>
 #include <map>
@@ -14,7 +16,7 @@ struct Sim : Hal {
   uint32_t us = 0; std::map<uint16_t, uint16_t> reg; std::deque<std::pair<uint32_t, uint8_t>> line;
   bool dead = false, estop = true, stuckOn = false, storedTorque = false, fault = false; uint32_t lastEdge = 0; bool pumped = false;
   double x = .3, v = 0, exitAt = 0, friction = 6;   // rope out (m), m/s, where the exit is, N
-  double hand = 0; bool held = false; double heldV = 0; double volts = 325, motorC = 30; double torqueNow = 0; int sign;
+  double hand = 0; bool held = false; double heldV = 0; double volts = 325, motorC = 30; double torqueNow = 0; int sign; double hit = 0;   // hit: fastest arrival at the exit
   explicit Sim(int s) : sign(s) { reg[0x0A05] = 1; reg[0x0002] = 10000; reg[0x0003] = 0; reg[0x0411] = 1; }
   void pumpEdge() override { lastEdge = us; pumped = true; }
   bool stopClosed() override { return estop; }
@@ -49,7 +51,7 @@ struct Sim : Hal {
       if (fabs(v) < .002 && fabs(f) < friction) { v = 0; f = 0; } else f -= (v > 0 || (v == 0 && f > 0) ? 1 : -1) * friction;
       const double nv = v + f / 12.5 * dt; v = (v * nv < 0) ? 0 : nv;
     }
-    x += v * dt; if (x <= exitAt) { x = exitAt; if (v < 0) v = 0; }
+    x += v * dt; if (x <= exitAt) { x = exitAt; if (v < 0) { hit = std::max(hit, -v); v = 0; } }
   }
 };
 struct Rig {
@@ -158,11 +160,51 @@ static void fiveHeavyReps() {
   CHECK(r.m.status().reps == 5); CHECK(!r.m.status().eased); CHECK(!r.m.core.fault); CHECK(r.m.core.letGoCount == 0);
   printf("  5 reps at 100 kg: %.0f%% of the overload time used\n", r.m.status().heat * 100);
 }
+static void letGoArrivesSlowly() {
+  for (float kg : {10.f, 45.f, 100.f}) for (float out : {.1f, .2f, .5f}) {
+    Rig r; r.zero(); r.start(kg); r.run(.3); r.hold(.25); r.run(out / .25); r.hold(0); r.run(12); r.s.hit = 0; r.s.held = false; r.run(10);
+    // Dropped close to the exit it arrives too slowly to count as dropped: no pull there, and the set ends after a while.
+    if (out > .4f) CHECK(r.m.core.letGoCount == 1);
+    CHECK(!r.m.core.active()); CHECK(r.s.pullN() < 1); CHECK(r.s.hit < .45);
+    if (out == .1f) printf("  let go at %.0f kg, 10 cm out: reaches the exit at %.2f m/s\n", kg, r.s.hit);
+  }
+}
+static void pullStaysNearExit() {   // the falling speed limit must not cut the pull of a normal rep
+  Rig r; r.ready(40); r.hold(-.45); double least = 1e9; while (r.s.x > .08) { r.run(.001); if (r.s.x < .4) least = std::min(least, r.s.pullN()); }
+  CHECK(kgOf(least) > 36); r.hold(.45); r.run(.6); r.hold(0); r.run(1); CHECK(fabs(kgOf(r.s.pullN()) - 40) < 1); CHECK(r.m.core.letGoCount == 0);
+}
+static void answersLast() { Rig r; r.run(3); r.start(5); r.run(.1); r.op(Command::Op::Seen); r.run(.1); CHECK(r.m.status().refused); r.run(4.2); CHECK(!r.m.status().refused); }
+
+// The real screen program, a cable that carries its bytes, and the real machine firmware.
+struct WithScreen : Rig {
+  Ui ui; screen::Reader toUi, toMachine; bool down = false; int x = 0, y = 0;
+  void live(double sec) {
+    for (int i = 0; i < int(sec * 100); i++) {
+      run(.01); const uint32_t ms = s.us / 1000; char b[screen::MAX_LINE]; screen::Look l; screen::Ask a;
+      if (ms % 100 == 0) { const int n = screen::write(b, lookOf(m.status())); for (int k = 0; k < n; k++) if (toUi.feed(b[k]) && toUi.parse(l)) ui.hear(l, ms); }
+      ui.touch(down, x, y, ms);
+      if (ui.next(a, ms)) { const int n = screen::write(b, a); for (int k = 0; k < n; k++) if (toMachine.feed(b[k]) && toMachine.parse(a)) m.command(commandOf(a), ms); }
+    }
+  }
+  void press(Ui::Id id, double sec) { const Rect r = Ui::rect(id, ui.page(s.us / 1000)); x = r.cx(); y = r.cy(); down = true; live(sec); down = false; live(.1); }
+  Ui::Page page() { return ui.page(s.us / 1000); }
+};
+static void setFromTheScreen() {
+  WithScreen r; r.live(3); CHECK(r.page() == Ui::Page::Home);
+  r.press(Ui::Go, 1); CHECK(r.page() == Ui::Page::FindingZero); r.live(14); CHECK(r.page() == Ui::Page::Home); CHECK(r.m.core.referenced);
+  r.press(Ui::Preset2, .1); r.press(Ui::Go, 1); CHECK(r.page() == Ui::Page::Set); CHECK(r.m.status().targetKg == 20);
+  r.hold(.25); r.live(2); r.hold(0); r.live(8); CHECK(fabs(kgOf(r.s.pullN()) - 20) < .3);
+  r.press(Ui::Less, .1); r.live(1); CHECK(fabs(kgOf(r.s.pullN()) - 19) < .3);
+  Command c; c.op = Command::Op::Weight; c.kg = 12; r.send(c); r.live(2); CHECK(r.ui.saved.kg == 12);           // changed on the phone
+  r.press(Ui::Stop, .05); r.live(1); CHECK(!r.m.core.active()); CHECK(r.s.pullN() < 1); CHECK(r.page() == Ui::Page::Home);
+  r.s.estop = false; r.live(.5); r.press(Ui::Go, 1); CHECK(!r.m.core.active());
+}
 int main() {
 #define RUN(f) printf("%s\n", #f); f()
   RUN(boot); RUN(stuckEnable); RUN(lockedBuild); RUN(needsZero); RUN(findZero); RUN(rightWeight); RUN(reps); RUN(repTargetEndsSet); RUN(slamHomeEndsSet); RUN(letGo); RUN(stopEases); RUN(faultEases);
   RUN(boardHangs); RUN(busLost); RUN(emergencyStop); RUN(driveFault); RUN(phoneLost); RUN(heavierNeedsPull); RUN(rowing); RUN(otherDirection); RUN(busRate);
   RUN(hundredKilosLasts); RUN(heavyStopEases); RUN(fiveHeavyReps);
+  RUN(letGoArrivesSlowly); RUN(pullStaysNearExit); RUN(answersLast); RUN(setFromTheScreen);
   if (failed) printf("\n%d CHECKS FAILED\n", failed); else printf("\nall passed\n");
   return failed != 0;
 }

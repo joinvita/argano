@@ -1,0 +1,12 @@
+partdown 3
+part "Nut bracket" {
+  material "6061-T6"
+  color "#b9bec4"
+  made by machine
+  sketch plan on yz(-33.5 mm) { outline = rect(80 mm, 66 mm, center: [7 mm, 0], corner: 2 mm) }
+  plate = extrude(plan, 14 mm)
+  drum_bore = hole(plate.right, at: [0, 0], d: 46 mm)
+  nut_screws = hole(plate.right, at: ring(center: [0, 0], d: 55 mm, count: 4, start: 45 deg), thread: "M4", depth: 12 mm)
+  back_bolts = hole(plate.back, at: [[26.5 mm, -24 mm], [26.5 mm, 24 mm]], thread: "M6", depth: 14 mm)
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

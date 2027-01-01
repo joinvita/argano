@@ -10,9 +10,10 @@ One STEP file each, in mm, at nominal size. **Nothing here has been made or load
 | `end_plate` | 1 | 6061-T6 | Mill | 16 mm |
 | `front_plate` | 1 | 6061-T6 | Mill | 24 mm. Holds the exit's two bearings |
 | `clamp_plate` | 1 | 6061-T6 | Mill or waterjet | 12 mm. Sits behind the upright |
-| `shaft` | 1 | 4140 (42CrMo4) | Turn, then mill | Two keyways. Keep the 2.5 mm radius at the step: it carries the highest stress |
-| `drum` | 1 | 6061-T6 | Turn, then mill | Right-hand groove, 3.5 mm pitch, for 3 mm rope |
-| `follower` | 1 | Aluminium bronze | Mill | Four teeth ride in the drum's groove |
+| `shaft` | 1 | 42CrMo4 **+QT** (4140, quenched and tempered, 900 MPa or more) | Turn, then mill | Soft 4140 is not enough: it could crack after long use. Two long keyways, opposite each other, and one in the socket. Keep the 2.5 mm radius at the step: it carries the highest stress |
+| `drum` | 1 | 6061-T6, hard-anodised | Turn, then mill | 43 mm. Right-hand round groove, 3.5 mm pitch, 3.2 mm wide, for 3 mm rope. Two keyways |
+| `drum_nut` | 1 | CuSn8 bronze or similar | Turn | Internal round thread that runs in the drum's groove: cut it to fit your finished drum |
+| `nut_bracket` | 1 | 6061-T6 | Mill | 14 mm. Holds the nut to the back plate |
 | `swivel` | 1 | 6061-T6 | Turn, then mill | The exit's nose. The rope touches its edges: polish them |
 | `exit_ring` | 1 | 6061-T6 | Turn | |
 | `spacer` | 1 | 6061-T6 | Turn | |
@@ -35,6 +36,8 @@ These are a starting point to agree with your workshop. Nobody has tried them.
 | Gearbox shaft in the drum shaft | 22 mm | H7 | as bought |
 | Gearbox pilot in the motor plate | 80 mm | +0.1 mm | as bought |
 | Drum on its shaft | 20 mm | +0.05 mm | h6 |
-| Drum on its long key | 6 mm | +0.05 mm | h9 key steel |
+| Drum on its two keys | 6 mm | +0.05 mm | h9 key steel |
+| Drum in its nut | Round thread, 3.5 mm pitch | 0.3 mm play across the diameter | as turned |
+| Nut bracket round the nut's centre | M6 screws in 6.6 mm holes | set by turning the drum, see [BUILD](../BUILD.md) | |
 
 Break all sharp edges, and smooth everything the rope touches.

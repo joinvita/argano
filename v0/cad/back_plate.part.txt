@@ -17,7 +17,10 @@ part "Back plate" {
   side_holes = hole(plate.back, at: [[142 mm, -48 mm], [142 mm, 20 mm], [-95 mm, -48 mm], [-95 mm, 20 mm]], d: 8.5 mm, countersink_d: 16.5 mm)
   // Protective earth for the whole metal frame
   earth_hole = hole(plate.front, at: [-300 mm, -62 mm], thread: "M5")
-  follower_holes = hole(plate.front, at: [[-28 mm, -18 mm], [-28 mm, 18 mm]], thread: "M5")
+  // Screws from behind, sunk below the surface, hold the nut bracket. The holes leave 0.3 mm of play, so the bracket can line up with the drum
+  bracket_holes = hole(plate.back, at: [[26.5 mm, -24 mm], [26.5 mm, 24 mm]], d: 6.6 mm, counterbore_d: 11 mm, counterbore_depth: 6.4 mm)
+  // Two button heads overlap the rack pin's head and keep it in
+  pin_locks = hole(plate.front, at: [[-14.6 mm, -10 mm], [14.6 mm, -10 mm]], thread: "M4", depth: 9 mm)
   // Cover screws enter the plate's long edges
   cover_top = hole(plate.top, at: [[-370 mm, 53 mm], [-180 mm, 53 mm], [-120 mm, 53 mm], [75 mm, 53 mm], [115 mm, 53 mm], [143 mm, 53 mm]], thread: "M4", depth: 12 mm)
   cover_bottom = hole(plate.bottom, at: [[-370 mm, -53 mm], [-180 mm, -53 mm], [-120 mm, -53 mm], [75 mm, -53 mm], [115 mm, -53 mm], [143 mm, -53 mm]], thread: "M4", depth: 12 mm)
@@ -26,6 +29,8 @@ part "Back plate" {
   frame swivel = place(origin: [0, 0, -21.5 mm], z: [0, -1, 0], x: [1, 0, 0])
   frame out = place(origin: [0, -114.1 mm, -21.5 mm], z: [0, -1, 0], x: [1, 0, 0])
   frame back_seats = axis(side_holes, at: plate.back)
+  frame bracket_seats = axis(bracket_holes, at: plate.back)
+  frame pin_lock_seats = axis(pin_locks, at: plate.front)
   frame top_seats = axis(cover_top, at: plate.top)
   frame bottom_seats = axis(cover_bottom, at: plate.bottom)
   frame front_bearing = place(origin: [0, -61 mm, -21.5 mm], z: [0, -1, 0], x: [1, 0, 0])

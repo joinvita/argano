@@ -1,0 +1,11 @@
+partdown 3
+part "Bracket screw M6" {
+  material "1018 steel"
+  color "#6f767d"
+  bought
+  designation "ISO 4762 M6 × 16 mm socket head, 8.8"
+  sketch half on xz { profile = polygon([[0, -0.4 mm], [5 mm, -0.4 mm], [5 mm, -6.4 mm], [3 mm, -6.4 mm], [3 mm, -22.4 mm], [0, -22.4 mm]]) }
+  screw = revolve(half, axis: y)
+  socket = hole(screw.top, at: [0, 0], d: 5 mm, depth: 3 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

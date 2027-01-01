@@ -74,7 +74,7 @@
     "joint of pull under 5 mm"
    ],
    "inputs": [
-    "39 mm < drum.d < 41 mm"
+    "3.4 mm < drum.pitch < 3.6 mm"
    ],
    "actors": {
     "sam": {
@@ -223,7 +223,7 @@
     "joint of pull under 5 mm"
    ],
    "inputs": [
-    "39 mm < drum.d < 41 mm"
+    "3.4 mm < drum.pitch < 3.6 mm"
    ],
    "camera": {
     "from": [

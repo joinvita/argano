@@ -1,0 +1,15 @@
+partdown 3
+part "Display bracket" {
+  material "PETG"
+  color "#4a525a"
+  made by print(walls: 4, infill: 40)
+  // Ring behind the display. Four pads press on the corners of its board, clear of the parts
+  sketch plan on xz(54.8 mm) { outline = rect(98 mm, 58 mm, center: [-238 mm, -10 mm], corner: 4 mm) - rect(54 mm, 34 mm, center: [-238 mm, -10 mm], corner: 3 mm) }
+  ring = extrude(plan, 3.5 mm)
+  sketch pad_plan on ring.front { pads = repeat(rect(6 mm, 5 mm, corner: 1 mm), at: [[-267.5 mm, -30.5 mm], [-208.5 mm, -30.5 mm], [-267.5 mm, 10.5 mm], [-208.5 mm, 10.5 mm]]) }
+  pads = extrude(pad_plan, 6.4 mm)
+  screw_holes = hole(ring.front, at: [[-282 mm, -30 mm], [-194 mm, -30 mm], [-282 mm, 10 mm], [-194 mm, 10 mm]], d: 3.4 mm)
+  frame print_bed = place(ring.back, at: [0, 0])
+  frame seats = axis(screw_holes, at: ring.back)
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

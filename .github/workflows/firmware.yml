@@ -12,10 +12,12 @@ jobs:
       run:
         working-directory: v0/firmware
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Tests against a simulated drive
         run: ./test/run.sh
-      - uses: actions/setup-python@v5
+      - name: Tests of the screen
+        run: ../display/test/run.sh
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Compile for the ESP32-S3
@@ -23,3 +25,5 @@ jobs:
           pip install platformio
           sed 's/AP_PASSWORD ""/AP_PASSWORD "compile-only"/' include/secrets.h.example > include/secrets.h
           pio run
+      - name: Compile the screen's program
+        run: pio run -d ../display

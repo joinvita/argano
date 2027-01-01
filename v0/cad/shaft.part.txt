@@ -1,6 +1,7 @@
 partdown 3
 part "Drum shaft" {
-  material "4140 steel"
+  // why: hardened and tempered. Soft 4140 would leave too little against fatigue
+  material "42CrMo4 +QT steel" (density: 7850 kg/m3, modulus: 210 GPa, yield: 650 MPa, ultimate: 900 MPa)
   color "#8f969d"
   made by turn then mill
   param d = 20 mm in 20..22 mm "Shaft diameter"
@@ -14,7 +15,11 @@ part "Drum shaft" {
   relief = fillet(edges(near: [-95 mm, 0, d / 2]), 2.5 mm)
   sketch key_plan on xy(d / 2) { slot = slot(from: [-85 mm, 0], to: [80 mm, 0], width: 6 mm) }
   keyway = cut(key_plan, depth: 3.5 mm)
+  // A second key opposite halves the side force that the drum has to slide under
+  sketch key_plan_b on xy(3.5 mm - d / 2) { slot = slot(from: [-85 mm, 0], to: [80 mm, 0], width: 6 mm) }
+  keyway_b = cut(key_plan_b, depth: 3.5 mm)
   sketch socket_key_plan on shaft.left { slot = rect(6 mm, 5 mm, center: [0, socket_d / 2 + 0.3 mm]) }
   socket_keyway = cut(socket_key_plan, depth: 40 mm)
+  frame key_seats = spin(place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0]), count: 2, about: x)
   frame axis = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
 }
