@@ -258,6 +258,7 @@ public:
     if(!feedback.watchdogEnabled||!std::isfinite(feedback.watchdogSeconds)||
       feedback.watchdogSeconds<.05f||feedback.watchdogSeconds>.3f||
       now-feedback.watchdogEnableAt>2000||now-feedback.watchdogTimeoutAt>2000)return "drive_watchdog";
+    if(!feedback.seenTorque||now-feedback.torqueAt>limits.feedbackTimeoutMs)return "stale_motion";
     if(!feedback.seenHeartbeat||!feedback.seenEncoder||!feedback.seenBus||!feedback.seenTemp||
       !feedback.seenError||now-feedback.heartbeatAt>limits.feedbackTimeoutMs||
       now-feedback.encoderAt>limits.feedbackTimeoutMs||now-feedback.busAt>limits.feedbackTimeoutMs||

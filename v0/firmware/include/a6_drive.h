@@ -29,13 +29,21 @@ public:
   // keepPull: change the limit in mid-set without dropping the pull. Without it, a raised limit waits for zero torque.
   void command(float drumNm, float reelMps, bool keep = false) { wantTorque = drumNm; wantReel = ropeRpm(reelMps); keepPull = keep; }
   bool wantsPump() const { return phase == Phase::SelfTestOn; }
-  bool torqueIsZero() const { return sentTorque == 0; }
+  bool torqueIsZero() const { return !needZero && sentTorque == 0; }
+  const char* writeFault() const {
+    if (reelUnknown) return "reel_limit_write_failed";
+    return needZero ? "torque_write_failed" : nullptr;
+  }
 
   void poll(uint32_t us, uint32_t ms) {
     const auto r = bus.poll(us);
     if (r == ModbusMaster::Result::Ok) { lastOk = ms; failures = 0; accept(ms); }
     else if (r == ModbusMaster::Result::Failed) {
       busErrors++;
+      // A timeout can mean the write took effect but its reply was lost.
+      // Other successful reads cannot prove either actuator register is safe.
+      if (job == Job::Torque || job == Job::ReelLimit) needZero = true;
+      if (job == Job::ReelLimit) reelUnknown = true;
       if (++failures >= 5) restart("drive_not_answering");
     }
     selfTest(ms);
@@ -83,9 +91,11 @@ private:
       case 1: turn = 2; job = Job::Position; bus.read(0x4016, 2, us); return;
       case 2: {
         turn = 3;
+        // Retry zero until acknowledged, then restore any uncertain limit.
+        if (needZero) { job = Job::Torque; writing = 0; bus.write(0x0341, 0, us); return; }
         // Raising the reel-in speed limit waits for zero torque; torque waits for a lowered limit. So Find zero is never fast.
         // In a set (keepPull) the limit only follows the rope near the exit: limit and torque then take turns, and the pull stays.
-        const bool limitDiffers = wantReel != sentReel, takeTurns = keepPull && !limitLast;
+        const bool limitDiffers = reelUnknown || wantReel != sentReel, takeTurns = keepPull && !limitLast;
         limitLast = false;
         const int16_t t = limitDiffers && !keepPull ? 0 : int16_t(std::lround(permille(wantTorque)));
         if (limitDiffers && (sentTorque == 0 || takeTurns)) {
@@ -114,6 +124,7 @@ private:
       case Job::CheckCounts:
         if (bus.lowWordFirst32(0) != config::COUNTS_PER_REV) { problem = "drive_counts_per_rev"; break; }
         phase = Phase::SelfTestOn; problem = "enable_self_test"; testAt = ms; turn = slow = 0;
+        needZero = reelUnknown = false;  // configuration read back both registers
         sentTorque = 0; sentReel = ropeRpm(config::REEL_IN_MPS); haveOrigin = false;
         break;
       case Job::Motion:
@@ -135,8 +146,8 @@ private:
       case Job::Temperature:
         fb.fetC = int16_t(bus.word(0)) / 10.f; fb.motorC = int16_t(bus.word(1)) / 10.f; fb.tempAt = ms; fb.seenTemp = true;
         fb.motorThermistorEnabled = fb.motorC > 2 && fb.motorC < 150; fb.thermistorEnableAt = ms; break;
-      case Job::Torque: sentTorque = int16_t(writing); break;
-      case Job::ReelLimit: sentReel = writing; break;
+      case Job::Torque: sentTorque = int16_t(writing); if (!sentTorque) needZero = false; break;
+      case Job::ReelLimit: sentReel = writing; reelUnknown = false; break;
       case Job::None: break;
     }
     if (phase == Phase::Ready) {   // the core's drive checks: settings verified, enable circuit proven to drop out
@@ -162,6 +173,7 @@ private:
 
   ModbusMaster bus; kinetiq::Feedback& fb; const kinetiq::Limits& lim;
   Job job = Job::None; int step = 0, turn = 0, failures = 0; unsigned slow = 0;
+  bool needZero = false, reelUnknown = false;
   float wantTorque = 0, dropSeconds = 0; uint16_t wantReel = 0, sentReel = 0, writing = 0; int16_t sentTorque = 0;
   int32_t origin = 0; bool haveOrigin = false, keepPull = false, limitLast = false; uint32_t testAt = 0, lastOk = 0;
 };

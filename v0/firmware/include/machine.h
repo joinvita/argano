@@ -39,17 +39,20 @@ public:
     switch (c.op) {
       case Op::Seen: return;
       case Op::Stop: core.stop(); return;                    // tick() eases the pull off
-      case Op::Reset: if (!core.reset(ms, hal.stopClosed())) refused = why(ms); return;
+      case Op::Reset:
+        if (drive.writeFault() || !core.reset(ms, hal.stopClosed())) refused = why(ms);
+        return;
       case Op::FindZero:
-        if (easing || !core.beginHome(ms, hal.stopClosed())) refused = why(ms);
+        if (easing || drive.writeFault() || !core.beginHome(ms, hal.stopClosed())) refused = why(ms);
         rowing = false; return;
       case Op::Weight:
         if (core.state != kinetiq::State::Running || core.homing || rowing || !okKg(c.kg)) { refused = "not_in_a_set_or_too_heavy"; return; }
+        if (c.kg > gate.level && needsRest(c.kg)) { refused = "motor_needs_rest"; return; }
         gate.request(c.kg, core.positionM); if (!gate.pending) setLevel(gate.level); return;
       case Op::Start: {
         if (easing || core.active()) { refused = "busy"; return; }
         if (c.row ? (c.gear < 1 || c.gear > 10 || c.drag < 1 || c.drag > 10) : !okKg(c.kg)) { refused = "bad_setting"; return; }
-        if (!c.row && c.kg > lastingKg() && heat > config::HEAT_START) { refused = "motor_needs_rest"; return; }
+        if (!c.row && needsRest(c.kg)) { refused = "motor_needs_rest"; return; }
         kinetiq::Profile p; p.targetLb = c.row ? 0 : c.kg * config::KG_TO_LB; p.mode = c.mode;
         p.intensityPercent = c.percent; p.travelM = c.travelM; p.repTarget = 0;
         if (!core.configure(p)) { refused = "bad_setting"; return; }
@@ -69,6 +72,11 @@ public:
     const float dt = started ? uint32_t(us - lastUs) * 1e-6f : .001f;
     started = true; lastUs = us;
     drive.poll(us, ms);
+    // Also cover a STOP between ticks and failures during the ramp down.
+    if (drive.writeFault() && (core.active() || wasActive || easing)) {
+      core.trip(drive.writeFault());
+      easing = false; lastTorque = 0;
+    }
     warm(dt);
     if (refused && ms - refusedAt > 4000) refused = nullptr;
     const bool was = wasActive, wasHoming = core.homing;   // from the last tick: Stop arrives between ticks
@@ -99,22 +107,27 @@ public:
         easing = lastTorque != 0 && gentle(core.fault); easeFor = 0; }
       if (easing) {
         easeFor += dt;
+        // Keep the near-exit limit through the fade. Switching to full speed
+        // here would insert a zero-torque write before the next fade step.
+        reel = reelLimit();
         // A pull that vanishes throws the user (Joulvo V0, November 27). One that keeps reeling in a loose handle is worse.
         if (easeFor >= easeS || ropeMps() < -.9f || !hal.stopClosed() || core.feedback.axisState != 8 ||
+            ms - core.feedback.torqueAt > core.limits.feedbackTimeoutMs ||
             ms - core.feedback.encoderAt > core.limits.feedbackTimeoutMs || core.feedback.activeErrors) easing = false;
         torque = easing ? lastTorque * (1 - easeFor / easeS) : 0;
       } else torque = 0;
       if (!easing) lastTorque = 0;
     }
     wasActive = core.active();
-    drive.command(torque, reel, core.active() && !core.homing && !wasHoming);
+    drive.command(torque, reel, easing || (core.active() && !core.homing && !wasHoming));
     if ((core.active() || easing || drive.wantsPump()) && hal.stopClosed()) hal.pumpEdge();
   }
 
   Status status() const {
     Status s; const auto& f = core.feedback;
     s.state = easing ? "easing" : core.homing ? "finding zero" : kinetiq::stateName(core.state);
-    s.problem = core.fault ? core.fault : drive.problem ? drive.problem : core.limits.valid() ? nullptr : "locked_see_commissioning";
+    s.problem = core.fault ? core.fault : drive.writeFault();
+    if (!s.problem) s.problem = drive.problem ? drive.problem : core.limits.valid() ? nullptr : "locked_see_commissioning";
     s.refused = refused; s.referenced = core.referenced; s.homing = core.homing; s.rowing = rowing; s.letGo = core.letGo; s.gate = gate.pending;
     s.kg = core.forceLb / config::KG_TO_LB; s.targetKg = std::min(gate.target, capKg); s.heat = heat; s.eased = capKg < 1e5f; s.maxKg = core.limits.valid() ? core.forceLimitLb() / config::KG_TO_LB : 0;
     s.posM = core.referenced ? core.positionM : 0; s.mps = core.velocityMps; s.watts = row.watts; s.spm = row.strokesPerMinute;
@@ -137,6 +150,7 @@ private:
   bool okKg(float kg) const { return std::isfinite(kg) && kg >= 0 && kg * config::KG_TO_LB <= core.forceLimitLb() + 1e-3f; }
   const char* why(uint32_t ms) const {
     if (core.state == kinetiq::State::Fault) return core.fault;
+    if (drive.writeFault()) return drive.writeFault();
     if (drive.problem && core.limits.valid()) return drive.problem;
     if (const char* p = core.preflight(ms, hal.stopClosed())) return p;
     if (core.feedback.axisState != 1) return "drive_not_idle";
@@ -152,6 +166,7 @@ private:
   void setLevel(float kg) { auto p = core.profile; p.targetLb = std::min(std::min(kg, capKg) * config::KG_TO_LB, core.forceLimitLb()); core.adjust(p); }
   // The weight the motor can hold for as long as you like, with 10% to spare.
   static float lastingKg() { return config::MOTOR_RATED_NM * config::GEAR_RATIO / config::DRUM_RADIUS_M / 9.80665f * .9f; }
+  bool needsRest(float kg) const { return kg > lastingKg() && heat > config::HEAT_START; }
   static float overloadRate(float load) {      // share of the allowed time used per second
     const auto& t = config::OVERLOAD; const int n = sizeof t / sizeof *t;
     if (load <= t[0][0]) return 0;

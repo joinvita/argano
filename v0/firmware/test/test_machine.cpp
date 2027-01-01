@@ -14,6 +14,8 @@ static int failed = 0;
 constexpr double R = config::DRUM_RADIUS_M, G = config::GEAR_RATIO;
 struct Sim : Hal {
   uint32_t us = 0; std::map<uint16_t, uint16_t> reg; std::deque<std::pair<uint32_t, uint8_t>> line;
+  int loseReplyReg = -1;   // apply the request but discard its reply
+  int rejectReg = -1;   // reply with a Modbus exception only for this register
   bool dead = false, estop = true, stuckOn = false, storedTorque = false, fault = false; uint32_t lastEdge = 0; bool pumped = false;
   double x = .3, v = 0, exitAt = 0, friction = 6;   // rope out (m), m/s, where the exit is, N
   double hand = 0; bool held = false; double heldV = 0; double volts = 325, motorC = 30; double torqueNow = 0; int sign; double hit = 0;   // hit: fastest arrival at the exit
@@ -26,7 +28,8 @@ struct Sim : Hal {
     if (dead) return;
     CHECK(n == 8 && modbusCrc(d, 6) == (d[6] | d[7] << 8));
     const uint16_t a = d[2] << 8 | d[3], w = d[4] << 8 | d[5]; std::vector<uint8_t> r;
-    if (d[1] == 6) { reg[a] = w; if (a == 0x0341 && w && reg[0x0A05]) storedTorque = true; r.assign(d, d + 6); }
+    if (a == rejectReg) r = {d[0], uint8_t(d[1] | 0x80), 3};
+    else if (d[1] == 6) { reg[a] = w; if (a == 0x0341 && w && reg[0x0A05]) storedTorque = true; r.assign(d, d + 6); }
     else {
       const int32_t c = int32_t(123456 + sign * x / (2 * M_PI * R) * G * 10000);
       reg[0x4016] = uint16_t(c); reg[0x4017] = uint16_t(uint32_t(c) >> 16); reg[0x4001] = uint16_t(int16_t(lround(sign * v / (2 * M_PI * R) * 60 * G)));
@@ -34,6 +37,7 @@ struct Sim : Hal {
       reg[0x410A] = fault ? 3 : on() ? 2 : 1;
       r = {d[0], 3, uint8_t(2 * w)}; for (int i = 0; i < w; i++) { r.push_back(reg[a + i] >> 8); r.push_back(uint8_t(reg[a + i])); }
     }
+    if (a == loseReplyReg) return;
     const uint16_t crc = modbusCrc(r.data(), r.size()); r.push_back(uint8_t(crc)); r.push_back(crc >> 8);
     uint32_t t = us + 695 + 1000; for (uint8_t b : r) { t += 87; line.push_back({t, b}); }
   }
@@ -173,6 +177,60 @@ static void pullStaysNearExit() {   // the falling speed limit must not cut the 
   Rig r; r.ready(40); r.hold(-.45); double least = 1e9; while (r.s.x > .08) { r.run(.001); if (r.s.x < .4) least = std::min(least, r.s.pullN()); }
   CHECK(kgOf(least) > 36); r.hold(.45); r.run(.6); r.hold(0); r.run(1); CHECK(fabs(kgOf(r.s.pullN()) - 40) < 1); CHECK(r.m.core.letGoCount == 0);
 }
+static void torqueWriteRejected() {
+  Rig r; r.ready(40); r.s.rejectReg = 0x0341;
+  Command c; c.op = Command::Op::Weight; c.kg = 5; r.send(c); r.run(.2);
+  CHECK(r.m.drive.busErrors > 0); CHECK(r.m.core.fault); CHECK(!r.s.on()); CHECK(r.s.pullN() == 0);
+  r.op(Command::Op::Reset); CHECK(r.m.core.fault);   // old nonzero torque still in the drive
+  r.s.rejectReg = -1; r.run(.3); CHECK(r.s.reg[0x0341] == 0); CHECK(r.m.core.fault);
+  r.op(Command::Op::Reset); CHECK(!r.m.core.fault); CHECK(!r.m.core.referenced);
+}
+static void torqueReplyLostWhileEasing() {
+  Rig r; r.ready(80); r.op(Command::Op::Stop); r.s.loseReplyReg = 0x0341; r.run(.2);
+  CHECK(r.m.core.fault && !strcmp(r.m.core.fault, "torque_write_failed"));
+  CHECK(!r.m.isEasing()); CHECK(!r.s.on()); CHECK(!r.m.drive.torqueIsZero());
+  r.op(Command::Op::Reset); CHECK(r.m.core.fault);
+  r.s.loseReplyReg = -1; r.run(.3); CHECK(r.m.drive.torqueIsZero());
+  r.op(Command::Op::Reset); CHECK(!r.m.core.fault);
+}
+static void stopNearExit() {
+  Rig r; r.ready(80); r.hold(-.2); r.run(2); r.hold(0); r.run(.4);
+  double previous = r.s.pullN(); CHECK(kgOf(previous) > 79);
+  r.op(Command::Op::Stop);
+  for (int i = 1; i <= 900; ++i) {
+    r.run(.001); const double pull = r.s.pullN();
+    CHECK(pull <= previous); previous = pull;
+    if (i == 30) CHECK(kgOf(pull) > 70);
+  }
+  CHECK(previous == 0); CHECK(!r.s.on());
+}
+static void reelLimitRejected() {
+  for (int sign : {1, -1}) {
+    auto l = config::limits(); l.payoutSign = sign; Rig r(sign, l); r.ready(40);
+    r.s.rejectReg = sign > 0 ? 0x0348 : 0x0347;
+    r.hold(-.2); r.run(2); r.hold(0); r.run(.4);
+    CHECK(r.m.drive.busErrors > 0); CHECK(r.m.core.fault); CHECK(!r.s.on());
+    r.s.hit = 0; r.s.held = false; r.run(1); CHECK(r.s.hit < .45);
+    r.op(Command::Op::Reset); CHECK(r.m.core.fault);
+    r.s.rejectReg = -1; r.run(.3); r.op(Command::Op::Reset); CHECK(!r.m.core.fault);
+  }
+}
+static void motionFeedbackLost() {
+  Rig r; r.ready(40); r.s.rejectReg = 0x4001; r.run(.3);
+  CHECK(r.m.drive.busErrors > 0); CHECK(r.s.us / 1000 - r.m.core.feedback.encoderAt < 30);
+  CHECK(r.m.core.fault); CHECK(!r.s.on()); CHECK(r.s.pullN() == 0);
+  r.op(Command::Op::Reset); CHECK(r.m.core.fault);
+}
+static void hotWeightIncrease() {
+  Rig r; r.ready(100); r.run(8); r.op(Command::Op::Stop); r.run(2);
+  r.start(100); CHECK(r.m.status().refused && !strcmp(r.m.status().refused, "motor_needs_rest"));
+  r.start(60); r.run(6); CHECK(r.m.core.active());
+  Command c; c.op = Command::Op::Weight; c.kg = 100; r.send(c);
+  CHECK(r.m.status().refused && !strcmp(r.m.status().refused, "motor_needs_rest"));
+  CHECK(!r.m.status().gate); r.hold(.2); r.run(2); r.hold(0); r.run(6);
+  CHECK(kgOf(r.s.pullN()) < 61); CHECK(r.m.core.active());
+  c.kg = 30; r.send(c); r.run(6); CHECK(fabs(kgOf(r.s.pullN()) - 30) < .3);
+}
 static void answersLast() { Rig r; r.run(3); r.start(5); r.run(.1); r.op(Command::Op::Seen); r.run(.1); CHECK(r.m.status().refused); r.run(4.2); CHECK(!r.m.status().refused); }
 
 // The real screen program, a cable that carries its bytes, and the real machine firmware.
@@ -203,6 +261,7 @@ int main() {
 #define RUN(f) printf("%s\n", #f); f()
   RUN(boot); RUN(stuckEnable); RUN(lockedBuild); RUN(needsZero); RUN(findZero); RUN(rightWeight); RUN(reps); RUN(repTargetEndsSet); RUN(slamHomeEndsSet); RUN(letGo); RUN(stopEases); RUN(faultEases);
   RUN(boardHangs); RUN(busLost); RUN(emergencyStop); RUN(driveFault); RUN(phoneLost); RUN(heavierNeedsPull); RUN(rowing); RUN(otherDirection); RUN(busRate);
+  RUN(torqueWriteRejected); RUN(torqueReplyLostWhileEasing); RUN(stopNearExit); RUN(reelLimitRejected); RUN(motionFeedbackLost); RUN(hotWeightIncrease);
   RUN(hundredKilosLasts); RUN(heavyStopEases); RUN(fiveHeavyReps);
   RUN(letGoArrivesSlowly); RUN(pullStaysNearExit); RUN(answersLast); RUN(setFromTheScreen);
   if (failed) printf("\n%d CHECKS FAILED\n", failed); else printf("\nall passed\n");
