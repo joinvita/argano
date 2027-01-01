@@ -1,0 +1,9 @@
+partdown 3
+part "Exit bearing spacer" {
+  material "6061-T6"
+  color "#b9bec4"
+  made by turn
+  sketch plan on xy(52 mm) { flat = circle(d: 65 mm) - circle(d: 60.1 mm) }
+  ring = extrude(plan, 4 mm)
+  frame axis = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

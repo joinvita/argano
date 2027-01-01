@@ -1,0 +1,29 @@
+# Firmware setup
+
+You need an ESP32-S3-DevKitC-1, a USB cable and [PlatformIO](https://platformio.org).
+
+1. Copy `v0/firmware/include/secrets.h.example` to `secrets.h` in the same folder. Set a Wi-Fi password of 8 characters or more. Git ignores this file.
+2. Build and upload:
+
+   ```sh
+   cd v0/firmware
+   pio run -t upload
+   ```
+
+3. Join the machine's Wi-Fi network, `argano`, with your phone and open `http://192.168.4.1`.
+
+A new build is **locked**: the firmware will not run a set. Follow [commissioning](../v0/COMMISSIONING.md) to unlock it in stages.
+
+## Settings
+
+| Setting | File | What |
+|---|---|---|
+| `COMMISSIONING_STAGE` | `platformio.ini` | 0 locked, 1 = 5 kg, 2 = 20 kg, 3 = 45 kg, 4 = 100 kg |
+| `PAYOUT_SIGN` | `platformio.ini` | Which way the motor counts when the rope goes out. You find it in stage 0 |
+| `GEAR_RATIO`, `DRUM_RADIUS_M` | `include/machine_config.h` | Change these if you change the gearbox or drum |
+| `BRAKE_WATTS`, `BRAKE_OHMS` | `include/machine_config.h` | Your external brake resistor |
+| `MOTOR_TEMP_FITTED` | `include/machine_config.h` | Set it to `false` if the drive shows no believable motor temperature |
+
+## Tests
+
+`v0/firmware/test/run.sh` needs only a C++ compiler. It runs the whole control program against a simulated drive, motor and rope.

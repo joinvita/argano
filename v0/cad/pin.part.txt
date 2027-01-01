@@ -1,0 +1,10 @@
+partdown 3
+part "Roller pin" {
+  material "4140 steel"
+  color "#6f767d"
+  bought
+  designation "Dowel pin ISO 8734 10 × 60 mm"
+  sketch plan on yz(-30 mm) { pin = circle(d: 10 mm) }
+  pin = extrude(plan, 60 mm)
+  frame axis = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+}

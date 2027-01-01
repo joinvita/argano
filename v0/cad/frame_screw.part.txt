@@ -1,0 +1,11 @@
+partdown 3
+part "Frame screw M8, back" {
+  material "1018 steel"
+  color "#6f767d"
+  bought
+  designation "ISO 10642 M8 × 25 mm countersunk, 10.9"
+  sketch half on xz { profile = polygon([[0, 0], [8 mm, 0], [4 mm, -4 mm], [4 mm, -25 mm], [0, -25 mm]]) }
+  screw = revolve(half, axis: y)
+  socket = hole(screw.top, at: [0, 0], d: 5.5 mm, depth: 3 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

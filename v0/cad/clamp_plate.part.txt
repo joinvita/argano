@@ -1,0 +1,15 @@
+partdown 3
+part "Rack clamp plate" {
+  material "6061-T6"
+  color "#3f464d"
+  made by machine
+  or made by waterjet, material "6061-T6"
+  // rough: fits 75 mm uprights. Other racks need other bolt lengths
+  param upright = 75 mm in 60..80 mm "Upright depth"
+  sketch plan on xz(-59 mm - upright) { outline = rect(128 mm, 128 mm, center: [0, -10 mm], corner: 12 mm) }
+  plate = extrude(plan, 12 mm, down: true)
+  holes = hole(plate.back, at: [[50 mm, -60 mm], [-50 mm, -60 mm], [50 mm, 40 mm], [-50 mm, 40 mm]], d: 10.5 mm)
+  soft = chamfer(edges(plate.back, plate.sides), 1.5 mm)
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame bolts = axis(holes, at: plate.back)
+}

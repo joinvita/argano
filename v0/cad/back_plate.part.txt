@@ -1,0 +1,35 @@
+partdown 3
+part "Back plate" {
+  material "6061-T6"
+  color "#b9bec4"
+  made by machine
+  or made by cnc_router, material "6061-T6"
+  param thick = 12 mm in 10..15 mm "Thickness"
+  param clamp_step = 100 mm in 95..104 mm "Clamp bolt spacing"
+  // Outline, as tall as the frame
+  sketch plan on xz(-59 mm) { outline = rect(545 mm, 122 mm, center: [-119.5 mm, -10 mm], corner: 4 mm) }
+  plate = extrude(plan, thick)
+  // Square pattern, so the machine mounts level or upright
+  clamp_holes = hole(plate.back, at: [[clamp_step / 2, -10 mm - clamp_step / 2], [-clamp_step / 2, -10 mm - clamp_step / 2], [clamp_step / 2, -10 mm + clamp_step / 2], [-clamp_step / 2, -10 mm + clamp_step / 2]], thread: "M10")
+  // The rack pin sits in the upright's own hole and stops slipping
+  pin_hole = hole(plate.front, at: [0, -10 mm], d: 15.6 mm, counterbore_d: 24.4 mm, counterbore_depth: 5 mm)
+  // Screws into the two side plates
+  side_holes = hole(plate.back, at: [[142 mm, -48 mm], [142 mm, 20 mm], [-95 mm, -48 mm], [-95 mm, 20 mm]], d: 8.5 mm, countersink_d: 16.5 mm)
+  // Protective earth for the whole metal frame
+  earth_hole = hole(plate.front, at: [-300 mm, -62 mm], thread: "M5")
+  follower_holes = hole(plate.front, at: [[-28 mm, -18 mm], [-28 mm, 18 mm]], thread: "M5")
+  // Cover screws enter the plate's long edges
+  cover_top = hole(plate.top, at: [[-370 mm, 53 mm], [-180 mm, 53 mm], [-120 mm, 53 mm], [75 mm, 53 mm], [115 mm, 53 mm], [143 mm, 53 mm]], thread: "M4", depth: 12 mm)
+  cover_bottom = hole(plate.bottom, at: [[-370 mm, -53 mm], [-180 mm, -53 mm], [-120 mm, -53 mm], [75 mm, -53 mm], [115 mm, -53 mm], [143 mm, -53 mm]], thread: "M4", depth: 12 mm)
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame axle = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+  frame swivel = place(origin: [0, 0, -21.5 mm], z: [0, -1, 0], x: [1, 0, 0])
+  frame out = place(origin: [0, -114.1 mm, -21.5 mm], z: [0, -1, 0], x: [1, 0, 0])
+  frame back_seats = axis(side_holes, at: plate.back)
+  frame top_seats = axis(cover_top, at: plate.top)
+  frame bottom_seats = axis(cover_bottom, at: plate.bottom)
+  frame front_bearing = place(origin: [0, -61 mm, -21.5 mm], z: [0, -1, 0], x: [1, 0, 0])
+  frame rear_bearing = place(origin: [0, -47 mm, -21.5 mm], z: [0, -1, 0], x: [1, 0, 0])
+  frame main_bearing = place(origin: [-137 mm, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+  frame end_bearing = place(origin: [95 mm, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+}

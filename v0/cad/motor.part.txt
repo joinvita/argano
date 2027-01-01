@@ -1,0 +1,15 @@
+partdown 3
+part "Servo motor 1 kW" {
+  material "1018 steel"
+  color "#2f353b"
+  bought
+  designation "StepperOnline A6-RS1000H2A1-M17 kit (motor, drive, cables; no brake)"
+  // rough: body length and mass are guesses. The seller gives only the 80 mm frame
+  mass 3 kg
+  param length = 126 mm in 110..130 mm "Body length"
+  sketch plan on yz(-259.5 mm - length) { outline = rect(80 mm, 80 mm, corner: 9 mm) }
+  body = extrude(plan, length)
+  sketch plug_plan on body.top { plugs = rect(26 mm, 22 mm, center: [-355 mm, 0], corner: 3 mm) + rect(16 mm, 16 mm, center: [-325 mm, 0], corner: 3 mm) }
+  plugs = extrude(plug_plan, 9 mm)
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

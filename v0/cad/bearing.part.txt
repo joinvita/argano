@@ -1,0 +1,20 @@
+partdown 3
+part "Ball bearing" {
+  material "52100 steel" (density: 7810 kg/m3, modulus: 205 GPa, yield: 1400 MPa)
+  color "#c3c8cd"
+  bought
+  designation "{code} deep-groove ball bearing, 2RS"
+  param code: count = 6007 in 6000..6812 "Bearing number"
+  param bore = 35 mm in 10..60 mm "Bore"
+  param outer = 62 mm in 26..78 mm "Outside"
+  param wide = 14 mm in 7..14 mm "Width"
+  sketch plan on yz { ring = circle(d: outer) - circle(d: bore) }
+  ring = extrude(plan, wide, both: true)
+  // rough: the seals are only a shallow groove
+  let mid_d = (outer + bore) / 2
+  let band = (outer - bore) / 4
+  sketch seal_plan on ring.right { seal = circle(d: mid_d + band) - circle(d: mid_d - band) }
+  seal = cut(seal_plan, depth: 0.4 mm)
+  color seal.floor "#3a4047"
+  frame axis = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+}

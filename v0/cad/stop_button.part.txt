@@ -1,0 +1,16 @@
+partdown 3
+part "Emergency stop" {
+  material "ABS"
+  color "#d3221f"
+  bought
+  designation "22 mm mushroom emergency stop, latching, 2 normally-closed contacts"
+  sketch cap_plan on yz(172 mm) { cap = circle(d: 40 mm, center: [-8 mm, -10 mm]) }
+  cap = extrude(cap_plan, 14 mm)
+  dome = fillet(edges(cap.end), 6 mm)
+  sketch collar_plan on yz(163 mm) { collar = circle(d: 30 mm, center: [-8 mm, -10 mm]) }
+  collar = extrude(collar_plan, 9.5 mm)
+  sketch body_plan on yz(122 mm) { body = circle(d: 22 mm, center: [-8 mm, -10 mm]) }
+  body = extrude(body_plan, 41.5 mm)
+  color collar "#e8b923"
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

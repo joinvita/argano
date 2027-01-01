@@ -1,0 +1,10 @@
+partdown 3
+part "Rope roller" {
+  material "304 stainless"
+  color "#9aa1a8"
+  made by turn
+  sketch half on xy { profile = path([-9 mm, 0], line([-9 mm, 17.35 mm]), line([-6.5 mm, 17.35 mm]), line([-2 mm, 16 mm]), line([2 mm, 16 mm]), line([6.5 mm, 17.35 mm]), line([9 mm, 17.35 mm]), line([9 mm, 0])) }
+  roller = revolve(half, axis: x)
+  bore = hole(roller.left, at: [0, 0], d: 26 mm)
+  frame axis = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+}

@@ -1,0 +1,31 @@
+partdown 3
+part "Motor cover" {
+  // why: PETG softens too close to a hot motor's temperature
+  material "ASA"
+  color "#31373e"
+  made by print(walls: 4, infill: 25)
+  or made by print(process: "SLS"), material "PA12"
+  param wall = 3 mm in 2.5..4 mm "Wall"
+  let y0 = -70 mm
+  // Soft-fronted channel, open at the back, that slides over the frame
+  sketch plan on yz(-400 mm) { outline = path([59 mm, -75 mm], line([59 mm, 55 mm]), line([-50 mm, 55 mm]), arc([y0, 35 mm], center: [-50 mm, 35 mm], way: ccw), line([y0, -55 mm]), arc([-50 mm, -75 mm], center: [-50 mm, -55 mm], way: ccw)) }
+  channel = extrude(plan, 251 mm)
+  // Rounded end
+  end_round = fillet(edges(channel.left, channel.side(seg[1]) + channel.side(seg[2]) + channel.side(seg[3]) + channel.side(seg[4]) + channel.side(seg[5])), 14 mm)
+  hollow = shell(open: channel.back + channel.right, wall: wall)
+  // Cooling slots above and in front of the motor
+  sketch top_vent_plan on channel.top { slots = repeat(slot(from: [0, -32 mm], to: [0, 24 mm], width: 5 mm), at: row(from: [-372 mm, 0], to: [-272 mm, 0], count: 11)) }
+  top_vents = cut(top_vent_plan, depth: 8 mm)
+  sketch bottom_vent_plan on channel.bottom { slots = repeat(slot(from: [0, -24 mm], to: [0, 32 mm], width: 5 mm), at: row(from: [-362 mm, 0], to: [-272 mm, 0], count: 10)) }
+  bottom_vents = cut(bottom_vent_plan, depth: 8 mm)
+  sketch front_vent_plan on channel.front { slots = repeat(slot(from: [-10 mm, 0], to: [10 mm, 0], width: 5 mm), at: row(from: [-360 mm, -46 mm], to: [-360 mm, 26 mm], count: 7)) }
+  front_vents = cut(front_vent_plan, depth: 8 mm)
+  // Window for the weight display
+  sketch window_plan on channel.front { window = rect(92 mm, 58 mm, center: [-238 mm, -10 mm], corner: 7 mm) }
+  window = cut(window_plan, depth: 8 mm)
+  // Motor cables leave here, toward the drive box
+  cable_holes = hole(channel.bottom, at: [[-380 mm, -10 mm], [-380 mm, 20 mm]], d: 14 mm)
+  // Goes through the top and bottom walls alike
+  screw_holes = hole(channel.top, at: [[-370 mm, 53 mm], [-180 mm, 53 mm]], d: 4.5 mm)
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

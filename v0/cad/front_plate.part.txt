@@ -1,0 +1,17 @@
+partdown 3
+part "Front plate" {
+  material "6061-T6"
+  color "#b9bec4"
+  made by machine
+  sketch plan on xz(42 mm) { outline = rect(257 mm, 122 mm, center: [-25.5 mm, -10 mm]) }
+  plate = extrude(plan, 24 mm)
+  // Follows the rounded cover
+  soft_edges = fillet(edges(plate.front, plate.top + plate.bottom), 17 mm)
+  // Two bearings 14 mm apart take the sideways pull of the rope
+  exit_bore = hole(plate.front, at: [0, -21.5 mm], d: 72 mm)
+  front_seat = hole(plate.front, at: [0, -21.5 mm], d: 78 mm, depth: 10 mm)
+  rear_seat = hole(plate.back, at: [0, -21.5 mm], d: 78 mm, depth: 10 mm)
+  side_holes = hole(plate.front, at: [[-142 mm, -48 mm], [-142 mm, 20 mm], [95 mm, -48 mm], [95 mm, 20 mm]], d: 8.5 mm, counterbore_d: 14 mm, counterbore_depth: 9 mm)
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame bolts = axis(side_holes, at: plate.front)
+}

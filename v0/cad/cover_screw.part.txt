@@ -1,0 +1,14 @@
+partdown 3
+part "Cover screw M4" {
+  material "304 stainless"
+  color "#c3c8cd"
+  bought
+  designation "ISO 7380 M4 × 12 mm button head"
+  sketch head_plan on xy { head = circle(d: 7.6 mm) }
+  head = extrude(head_plan, 2.2 mm)
+  dome = fillet(edges(head.top), 1.2 mm)
+  socket = hole(head.top, at: [0, 0], d: 2.5 mm, depth: 1.3 mm)
+  sketch rod_plan on xy { rod = circle(d: 4 mm) }
+  rod = extrude(rod_plan, 12 mm, down: true)
+  frame seat = place(origin: [0, 0, -4 mm], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The whole machine without any ESP32 code, so the tests run exactly what the board runs.
+#pragma once
+#include "a6_drive.h"
+#include "rep_counter.h"
+#include "row_mode.h"
+#include "weight_gate.h"
+
+struct Hal : SerialPort {
+  virtual void pumpEdge() = 0;      // one edge on the enable pump; no edges for about 0.1 s = motor off
+  virtual bool stopClosed() = 0;    // second contact of the emergency stop
+};
+
+struct Command {
+  enum class Op : uint8_t { Stop, FindZero, Start, Weight, Reset, Seen } op = Op::Seen;
+  float kg = 0, percent = 25, travelM = .8f;
+  kinetiq::Mode mode = kinetiq::Mode::Standard;
+  bool row = false; uint8_t gear = 5, drag = 3; uint16_t reps = 0;
+};
+
+struct Status {
+  const char* state = ""; const char* problem = nullptr; const char* refused = nullptr;
+  bool referenced = false, homing = false, rowing = false, letGo = false, gate = false, eased = false;
+  float heat = 0, kg = 0, targetKg = 0, maxKg = 0, posM = 0, mps = 0, watts = 0, spm = 0, volts = 0, driveC = 0, motorC = 0, loadPercent = 0;
+  int32_t counts = 0; uint32_t reps = 0, busErrors = 0;
+};
+
+class Machine {
+public:
+  kinetiq::Controller core; A6Drive drive; RowMode row; WeightGate gate;
+  explicit Machine(Hal& h, kinetiq::Limits l = config::limits()) : core(l), drive(h, core.feedback, core.limits), hal(h) {}
+
+  void command(const Command& c, uint32_t ms) {
+    using Op = Command::Op;
+    seenAt = ms; refused = nullptr;
+    switch (c.op) {
+      case Op::Seen: return;
+      case Op::Stop: core.stop(); return;                    // tick() eases the pull off
+      case Op::Reset: if (!core.reset(ms, hal.stopClosed())) refused = why(ms); return;
+      case Op::FindZero:
+        if (easing || !core.beginHome(ms, hal.stopClosed())) refused = why(ms);
+        rowing = false; return;
+      case Op::Weight:
+        if (core.state != kinetiq::State::Running || core.homing || rowing || !okKg(c.kg)) { refused = "not_in_a_set_or_too_heavy"; return; }
+        gate.request(c.kg, core.positionM); if (!gate.pending) setLevel(gate.level); return;
+      case Op::Start: {
+        if (easing || core.active()) { refused = "busy"; return; }
+        if (c.row ? (c.gear < 1 || c.gear > 10 || c.drag < 1 || c.drag > 10) : !okKg(c.kg)) { refused = "bad_setting"; return; }
+        if (!c.row && c.kg > lastingKg() && heat > config::HEAT_START) { refused = "motor_needs_rest"; return; }
+        kinetiq::Profile p; p.targetLb = c.row ? 0 : c.kg * config::KG_TO_LB; p.mode = c.mode;
+        p.intensityPercent = c.percent; p.travelM = c.travelM; p.repTarget = 0;
+        if (!core.configure(p)) { refused = "bad_setting"; return; }
+        // Checked here first: the core turns a refused start into a fault, which is right for a fault and harsh for "find zero first".
+        if (const char* no = why(ms)) { refused = no; return; }
+        if (!core.referenced) { refused = "find_zero_first"; return; }
+        if (!core.arm(ms, hal.stopClosed())) { refused = core.fault; return; }
+        rowing = c.row; row.reset(); row.gear = c.gear; row.drag = c.drag; gate.start(c.kg); homeStill = 0; capKg = 1e6f;
+        core.rampLb = std::max(10.f, c.kg * config::KG_TO_LB / 8);   // lb/s: any weight is there within 8 s
+        counter.start(ropeM()); repTarget = c.row ? 0 : c.reps; return;
+      }
+    }
+  }
+
+  // Call about every millisecond.
+  void tick(uint32_t us, uint32_t ms) {
+    const float dt = started ? uint32_t(us - lastUs) * 1e-6f : .001f;
+    started = true; lastUs = us;
+    drive.poll(us, ms);
+    warm(dt);
+    const bool was = wasActive, wasHoming = core.homing;   // from the last tick: Stop arrives between ticks
+    core.heartbeat(ms);      // the "host" is this board. A phone that drops off Wi-Fi must not cut the pull in mid-rep.
+    if (core.state == kinetiq::State::Running && !core.homing) endOfSet(ms, dt);
+
+    float external = -1;
+    if (rowing) external = core.state == kinetiq::State::Running ? row.step(dt, ropeM(), ropeMps()) : 0;
+    else if (core.state == kinetiq::State::Running && !core.homing && gate.step(core.positionM)) setLevel(gate.level);
+
+    const kinetiq::Output out = core.tick(ms, dt, hal.stopClosed(), external);
+    float torque = out.torqueNm, reel = config::REEL_IN_MPS;
+    if (core.active()) {
+      if (core.homing || wasHoming) {
+        // Find zero: the core asks for a speed. The drive's torque-mode speed limit holds it, with torque capped to Find zero's pull.
+        reel = std::fabs(out.velTurns) * kinetiq::PI2 * config::DRUM_RADIUS_M;
+        torque = out.velocity ? -core.limits.payoutSign * core.driveTorqueLimit() : 0;
+      }
+      easing = false; lastTorque = core.homing ? 0 : torque;
+    } else {
+      if (was) { easeS = std::max(.4f, std::fabs(lastTorque) / config::DRUM_RADIUS_M / 9.80665f / 125);   // 0.4 s, up to 0.8 s at 100 kg
+        easing = lastTorque != 0 && gentle(core.fault); easeFor = 0; }
+      if (easing) {
+        easeFor += dt;
+        // A pull that vanishes throws the user (Joulvo V0, November 27). One that keeps reeling in a loose handle is worse.
+        if (easeFor >= easeS || ropeMps() < -.9f || !hal.stopClosed() || core.feedback.axisState != 8 ||
+            ms - core.feedback.encoderAt > core.limits.feedbackTimeoutMs || core.feedback.activeErrors) easing = false;
+        torque = easing ? lastTorque * (1 - easeFor / easeS) : 0;
+      } else torque = 0;
+      if (!easing) lastTorque = 0;
+    }
+    wasActive = core.active();
+    drive.command(torque, reel);
+    if ((core.active() || easing || drive.wantsPump()) && hal.stopClosed()) hal.pumpEdge();
+  }
+
+  Status status() const {
+    Status s; const auto& f = core.feedback;
+    s.state = easing ? "easing" : core.homing ? "finding zero" : kinetiq::stateName(core.state);
+    s.problem = core.fault ? core.fault : drive.problem ? drive.problem : core.limits.valid() ? nullptr : "locked_see_commissioning";
+    s.refused = refused; s.referenced = core.referenced; s.homing = core.homing; s.rowing = rowing; s.letGo = core.letGo; s.gate = gate.pending;
+    s.kg = core.forceLb / config::KG_TO_LB; s.targetKg = std::min(gate.target, capKg); s.heat = heat; s.eased = capKg < 1e5f; s.maxKg = core.limits.valid() ? core.forceLimitLb() / config::KG_TO_LB : 0;
+    s.posM = core.referenced ? core.positionM : 0; s.mps = core.velocityMps; s.watts = row.watts; s.spm = row.strokesPerMinute;
+    s.volts = f.voltage; s.driveC = f.fetC; s.motorC = f.motorC; s.loadPercent = drive.loadPercent;
+    s.counts = drive.counts; s.reps = counter.reps; s.busErrors = drive.busErrors;
+    return s;
+  }
+  bool isEasing() const { return easing; }
+
+private:
+  static constexpr uint32_t PHONE_LOST_MS = 5000;
+  // Faults where the drive still does what it is told: ease off. Anything else: enable off at once.
+  static bool gentle(const char* fault) {
+    if (!fault) return true;
+    for (const char* f : {"travel_limit", "temperature", "overspeed", "control_deadline", "torque_limit", "host_timeout", "bus_voltage"})
+      if (!strcmp(f, fault)) return true;
+    return false;
+  }
+  bool okKg(float kg) const { return std::isfinite(kg) && kg >= 0 && kg * config::KG_TO_LB <= core.forceLimitLb() + 1e-3f; }
+  const char* why(uint32_t ms) const {
+    if (core.state == kinetiq::State::Fault) return core.fault;
+    if (drive.problem && core.limits.valid()) return drive.problem;
+    if (const char* p = core.preflight(ms, hal.stopClosed())) return p;
+    if (core.feedback.axisState != 1) return "drive_not_idle";
+    if (std::fabs(ropeMps()) > .02f) return "rope_moving";
+    return nullptr;
+  }
+  void setLevel(float kg) { auto p = core.profile; p.targetLb = std::min(std::min(kg, capKg) * config::KG_TO_LB, core.forceLimitLb()); core.adjust(p); }
+  // The weight the motor can hold for as long as you like, with 10% to spare.
+  static float lastingKg() { return config::MOTOR_RATED_NM * config::GEAR_RATIO / config::DRUM_RADIUS_M / 9.80665f * .9f; }
+  static float overloadRate(float load) {      // share of the allowed time used per second
+    const auto& t = config::OVERLOAD; const int n = sizeof t / sizeof *t;
+    if (load <= t[0][0]) return 0;
+    for (int i = 1; i < n; i++) if (load <= t[i][0]) {
+      const float a = (load - t[i-1][0]) / (t[i][0] - t[i-1][0]); return 1 / t[i-1][1] + a * (1 / t[i][1] - 1 / t[i-1][1]);
+    }
+    return 1 / t[n-1][1];
+  }
+  void warm(float dt) {
+    const float load = std::fabs(drive.torquePermille) / 1000.f, rate = overloadRate(load);
+    heat = std::max(0.f, std::min(1.f, heat + dt * (rate > 0 ? rate : -std::max(0.f, 1.15f - load) / 1.15f / config::COOL_SECONDS)));
+    if (core.state != kinetiq::State::Running || core.homing || rowing) return;
+    if (heat > config::HEAT_STOP) core.stop();          // still too much, e.g. an eccentric extra on top
+    else if (heat > config::HEAT_EASE && capKg > lastingKg()) { capKg = lastingKg(); setLevel(gate.level); }   // stays down for the rest of the set
+  }
+  float ropeMps() const { return core.feedback.turnsPerSecond * kinetiq::PI2 * config::DRUM_RADIUS_M * core.limits.payoutSign; }
+  float ropeM() const { return (core.feedback.turns - core.zeroTurns) * kinetiq::PI2 * config::DRUM_RADIUS_M * core.limits.payoutSign; }
+  void endOfSet(uint32_t ms, float dt) {
+    counter.step(ropeM());
+    if (repTarget && counter.reps >= repTarget && ropeMps() > -.05f) { core.stop(); return; }   // at the bottom of the last rep
+    homeStill = ropeM() < .05f && std::fabs(ropeMps()) < .02f ? homeStill + dt : 0;
+    if (homeStill > 60 || (homeStill > 1 && ms - seenAt > PHONE_LOST_MS)) core.stop();
+  }
+  RepCounter counter; uint16_t repTarget = 0;
+  Hal& hal; bool rowing = false, easing = false, started = false, wasActive = false;
+  float heat = config::HEAT_START /* unknown after a restart: assume warm */, capKg = 1e6f, easeS = .4f, lastTorque = 0, easeFor = 0, homeStill = 0; uint32_t lastUs = 0, seenAt = 0; const char* refused = nullptr;
+};

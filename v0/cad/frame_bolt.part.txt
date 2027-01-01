@@ -1,0 +1,13 @@
+partdown 3
+part "Frame bolt M8, front" {
+  material "1018 steel"
+  color "#6f767d"
+  bought
+  designation "ISO 4762 M8 × 30 mm, 8.8"
+  sketch head_plan on xy { head = circle(d: 13 mm) }
+  head = extrude(head_plan, 8 mm)
+  socket = hole(head.top, at: [0, 0], d: 6.5 mm, depth: 4 mm)
+  sketch rod_plan on xy { rod = circle(d: 8 mm) }
+  rod = extrude(rod_plan, 30 mm, down: true)
+  frame seat = place(origin: [0, 0, 9 mm], z: [0, 0, 1], x: [1, 0, 0])
+}

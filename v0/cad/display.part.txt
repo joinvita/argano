@@ -1,0 +1,18 @@
+partdown 3
+part "Weight display" {
+  material "Glass" (density: 2500 kg/m3, modulus: 70 GPa, yield: 40 MPa, ultimate: 45 MPa)
+  color "#0f1c26"
+  bought
+  designation "ESP32 touch display, about 4.3 inch (optional)"
+  // rough: stands in for any 4.3 inch module. The firmware does not drive it yet
+  mass 120 g
+  sketch plan on xz(60 mm) { glass = rect(91 mm, 57 mm, center: [-238 mm, -10 mm], corner: 6.5 mm) }
+  glass = extrude(plan, 10.6 mm)
+  sketch digits_plan on glass.front { words = text("100", height: 24 mm, font: bold, at: [-245 mm, -18 mm], align: center) }
+  digits = cut(digits_plan, depth: 0.2 mm)
+  sketch unit on glass.front { words = text("kg", height: 9 mm, font: sans, at: [-207 mm, -18 mm], align: center) }
+  unit_mark = cut(unit, depth: 0.2 mm)
+  color digits.floor "#8fe3ff"
+  color unit_mark.floor "#8fe3ff"
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,21 @@
+partdown 3
+part "Handle" {
+  material "304 stainless"
+  color "#d5d8db"
+  bought
+  designation "Straight cable bar, 400 mm, with swivel eye, rated 200 kg or more"
+  mass 1.2 kg
+  // rough: any rated handle will do
+  sketch bar_plan on yz(-200 mm) { bar = circle(d: 28 mm, center: [0, 92 mm]) }
+  bar = extrude(bar_plan, 400 mm)
+  ends = fillet(edges(bar.start + bar.end), 4 mm)
+  sketch collar_plan on yz(-16 mm) { collar = circle(d: 38 mm, center: [0, 92 mm]) }
+  collar = extrude(collar_plan, 32 mm)
+  sketch eye_plan on yz(-3.5 mm) { eye = circle(d: 34 mm, center: [0, 33 mm]) - circle(d: 20 mm, center: [0, 33 mm]) }
+  eye = extrude(eye_plan, 7 mm)
+  sketch neck_plan on xy(44 mm) { neck = circle(d: 14 mm) }
+  neck = extrude(neck_plan, 34 mm)
+  sketch link_plan on xy(14.1 mm) { link = circle(d: 8 mm) }
+  link = extrude(link_plan, 4 mm)
+  frame axis = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

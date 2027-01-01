@@ -1,0 +1,20 @@
+partdown 3
+part "Drum shaft" {
+  material "4140 steel"
+  color "#8f969d"
+  made by turn then mill
+  param d = 20 mm in 20..22 mm "Shaft diameter"
+  // rough: bore and key follow the gearbox's 22 mm output shaft
+  param socket_d = 22 mm in 19..22 mm "Gearbox shaft"
+  sketch half on xy { profile = polygon([[-150 mm, 0], [-150 mm, 17.5 mm], [-130 mm, 17.5 mm], [-130 mm, 20 mm], [-126 mm, 20 mm], [-126 mm, 17.5 mm], [-95 mm, 17.5 mm], [-95 mm, d / 2], [89 mm, d / 2], [89 mm, 8.5 mm], [102 mm, 8.5 mm], [102 mm, 0]]) }
+  shaft = revolve(half, axis: x)
+  // The gearbox shaft slides in here, so one shaft line has only two bearings of its own
+  socket = hole(shaft.left, at: [0, 0], d: socket_d, depth: 45 mm)
+  // Soft corner where the thick end meets the drum length
+  relief = fillet(edges(near: [-95 mm, 0, d / 2]), 2.5 mm)
+  sketch key_plan on xy(d / 2) { slot = slot(from: [-85 mm, 0], to: [80 mm, 0], width: 6 mm) }
+  keyway = cut(key_plan, depth: 3.5 mm)
+  sketch socket_key_plan on shaft.left { slot = rect(6 mm, 5 mm, center: [0, socket_d / 2 + 0.3 mm]) }
+  socket_keyway = cut(socket_key_plan, depth: 40 mm)
+  frame axis = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+}

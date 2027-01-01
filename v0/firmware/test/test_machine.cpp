@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Runs the real firmware logic against a simulated A6 drive (registers, CRC, timing) and a simulated rope.
+#include "machine.h"
+#include <cstdio>
+#include <deque>
+#include <map>
+#include <vector>
+
+static int failed = 0;
+#define CHECK(x) do { if (!(x)) { failed++; printf("  FAIL %s:%d  %s\n", __func__, __LINE__, #x); } } while (0)
+
+constexpr double R = config::DRUM_RADIUS_M, G = config::GEAR_RATIO;
+struct Sim : Hal {
+  uint32_t us = 0; std::map<uint16_t, uint16_t> reg; std::deque<std::pair<uint32_t, uint8_t>> line;
+  bool dead = false, estop = true, stuckOn = false, storedTorque = false, fault = false; uint32_t lastEdge = 0; bool pumped = false;
+  double x = .3, v = 0, exitAt = 0, friction = 6;   // rope out (m), m/s, where the exit is, N
+  double hand = 0; bool held = false; double heldV = 0; double volts = 325, motorC = 30; double torqueNow = 0; int sign;
+  explicit Sim(int s) : sign(s) { reg[0x0A05] = 1; reg[0x0002] = 10000; reg[0x0003] = 0; reg[0x0411] = 1; }
+  void pumpEdge() override { lastEdge = us; pumped = true; }
+  bool stopClosed() override { return estop; }
+  bool on() const { return !fault && (stuckOn || reg.at(0x0411) == 1 || (estop && pumped && us - lastEdge < 100000)); }
+  int read() override { if (line.empty() || int32_t(us - line.front().first) < 0) return -1; int b = line.front().second; line.pop_front(); return b; }
+  void write(const uint8_t* d, size_t n) override {
+    if (dead) return;
+    CHECK(n == 8 && modbusCrc(d, 6) == (d[6] | d[7] << 8));
+    const uint16_t a = d[2] << 8 | d[3], w = d[4] << 8 | d[5]; std::vector<uint8_t> r;
+    if (d[1] == 6) { reg[a] = w; if (a == 0x0341 && w && reg[0x0A05]) storedTorque = true; r.assign(d, d + 6); }
+    else {
+      const int32_t c = int32_t(123456 + sign * x / (2 * M_PI * R) * G * 10000);
+      reg[0x4016] = uint16_t(c); reg[0x4017] = uint16_t(uint32_t(c) >> 16); reg[0x4001] = uint16_t(int16_t(lround(sign * v / (2 * M_PI * R) * 60 * G)));
+      reg[0x4003] = uint16_t(int16_t(torqueNow)); reg[0x4006] = uint16_t(volts * 10); reg[0x4030] = 300; reg[0x4031] = uint16_t(motorC * 10);
+      reg[0x410A] = fault ? 3 : on() ? 2 : 1;
+      r = {d[0], 3, uint8_t(2 * w)}; for (int i = 0; i < w; i++) { r.push_back(reg[a + i] >> 8); r.push_back(uint8_t(reg[a + i])); }
+    }
+    const uint16_t crc = modbusCrc(r.data(), r.size()); r.push_back(uint8_t(crc)); r.push_back(crc >> 8);
+    uint32_t t = us + 695 + 1000; for (uint8_t b : r) { t += 87; line.push_back({t, b}); }
+  }
+  double pullN() const { return -sign * torqueNow / 1000 * config::MOTOR_RATED_NM * G / R; }   // + = reeling in
+  void physics(double dt) {
+    double t = on() ? int16_t(reg[0x0341]) : 0;
+    const double hi = reg[0x0343], lo = reg[0x0344]; t = std::min(hi, std::max(-lo, t));
+    const double rpm = sign * v / (2 * M_PI * R) * 60 * G;   // torque-mode speed limit
+    if (on() && t > 0 && rpm > reg[0x0347]) t = std::max(-lo, -(rpm - reg[0x0347]) * 20);
+    if (on() && t < 0 && -rpm > reg[0x0348]) t = std::min(hi, (-rpm - reg[0x0348]) * 20);
+    torqueNow = t;
+    if (held) v = heldV;
+    else {
+      double f = hand - pullN();
+      if (fabs(v) < .002 && fabs(f) < friction) { v = 0; f = 0; } else f -= (v > 0 || (v == 0 && f > 0) ? 1 : -1) * friction;
+      const double nv = v + f / 12.5 * dt; v = (v * nv < 0) ? 0 : nv;
+    }
+    x += v * dt; if (x <= exitAt) { x = exitAt; if (v < 0) v = 0; }
+  }
+};
+struct Rig {
+  Sim s; Machine m; double most = 0, fastestIn = 0;
+  explicit Rig(int sign = PAYOUT_SIGN, kinetiq::Limits l = config::limits()) : s(sign), m(s, l) {}
+  void run(double sec, bool frozen = false) {
+    for (int i = 0; i < int(sec * 1000); i++) { s.us += 1000; if (!frozen) m.tick(s.us, s.us / 1000); s.physics(.001); most = std::max(most, s.pullN()); fastestIn = std::max(fastestIn, -s.v); }
+  }
+  void send(Command c) { m.command(c, s.us / 1000); }
+  void op(Command::Op o) { Command c; c.op = o; send(c); }
+  void hold(double v) { s.held = true; s.heldV = v; }
+  void zero() { run(3); s.held = false; op(Command::Op::FindZero); run(14); }
+  void start(float kg) { Command c; c.op = Command::Op::Start; c.kg = kg; send(c); }
+  void ready(float kg) { zero(); start(kg); run(.3); hold(.25); run(2); hold(0); run(12); }   // 0.5 m out, held still, full pull
+};
+static float kgOf(double n) { return float(n / 9.80665); }
+
+static void boot() {
+  Rig r; r.run(3);
+  CHECK(r.m.drive.phase == A6Drive::Phase::Ready); CHECK(!r.m.status().problem);
+  CHECK(r.s.reg[0x0411] == 0); CHECK(r.s.reg[0x0A05] == 0); CHECK(!r.s.on()); CHECK(r.most < 1);
+}
+static void stuckEnable() { Rig r; r.s.stuckOn = true; r.run(6); CHECK(r.m.drive.phase != A6Drive::Phase::Ready); r.start(5); r.run(1); CHECK(r.most < 1); }
+static void lockedBuild() {
+  auto l = config::limits(); l.commissioned = false; Rig r(PAYOUT_SIGN, l); r.run(3); r.op(Command::Op::FindZero); r.run(2); r.start(5); r.run(2);
+  CHECK(r.most < 1); CHECK(!r.s.on()); CHECK(!strcmp(r.m.status().problem, "locked_see_commissioning"));
+  Rig e(PAYOUT_SIGN, l); e.s.estop = false; e.run(6); CHECK(!strcmp(e.m.status().problem, "enable_circuit_never_on") || !strcmp(e.m.status().problem, "enable_self_test"));
+}
+static void needsZero() { Rig r; r.run(3); r.start(5); r.run(1); CHECK(r.most < 1); CHECK(r.m.status().refused && !strcmp(r.m.status().refused, "find_zero_first")); }
+static void findZero() {
+  Rig r; r.zero();
+  CHECK(r.m.core.referenced); CHECK(r.s.x < .005); CHECK(r.fastestIn < .12); CHECK(kgOf(r.most) < 5.6); CHECK(!r.s.on());
+}
+static void rightWeight() {
+  for (float kg : {5.f, 20.f, 45.f, 100.f}) { Rig r; r.ready(kg); CHECK(fabs(kgOf(r.s.pullN()) - kg) < .3); CHECK(!r.s.storedTorque); CHECK(!r.m.core.fault); }
+  Rig r; r.zero(); r.start(101); r.run(1); CHECK(r.m.status().refused); CHECK(!r.m.core.active());
+}
+static void reps() {
+  Rig r; r.zero(); r.start(20); r.run(.3); r.hold(.4); r.run(.5);          // start position: 0.2 m out
+  for (int i = 0; i < 5; i++) { r.hold(.6); r.run(1); r.hold(-.6); r.run(1); r.op(Command::Op::Seen); }
+  CHECK(r.m.status().reps == 5); CHECK(r.m.core.active()); CHECK(!r.m.core.fault); CHECK(r.m.core.letGoCount == 0);
+}
+static void repTargetEndsSet() {
+  Rig r; r.zero(); Command c; c.op = Command::Op::Start; c.kg = 10; c.reps = 3; r.send(c); r.run(.3); r.hold(.4); r.run(.5);
+  for (int i = 0; i < 3; i++) { CHECK(r.m.core.active()); r.hold(.6); r.run(1); r.hold(-.6); r.run(1); }
+  r.hold(0); r.run(.6); CHECK(!r.m.core.active()); CHECK(!r.m.core.fault); CHECK(r.m.status().reps == 3); CHECK(!r.s.on());
+}
+static void slamHomeEndsSet() {   // inherited from the core: reaching the exit faster than 0.55 m/s counts as a dropped handle
+  Rig r; r.ready(20); r.hold(-.7); r.run(1.5); CHECK(r.m.core.letGoCount == 1); CHECK(!r.m.core.fault);
+}
+static void letGo() {
+  for (float kg : {10.f, 45.f, 100.f}) {
+    Rig r; r.ready(kg); r.fastestIn = 0; r.s.held = false; r.run(.5); CHECK(r.m.core.letGo || !r.m.core.active());
+    r.run(20); CHECK(!r.m.core.active()); CHECK(r.fastestIn < 1.6);
+    printf("  let go at %.0f kg: fastest reel-in %.2f m/s\n", kg, r.fastestIn);
+  }
+}
+static void stopEases() {
+  Rig r; r.ready(30); r.op(Command::Op::Stop); r.run(.1); const float a = kgOf(r.s.pullN()); r.run(.15); const float b = kgOf(r.s.pullN()); r.run(.5);
+  CHECK(a > 15 && a < 30); CHECK(b > 3 && b < a); CHECK(r.s.pullN() < 1); CHECK(!r.s.on());
+}
+static void faultEases() { Rig r; r.ready(30); r.s.motorC = 95; r.run(.18); CHECK(r.m.core.fault && !strcmp(r.m.core.fault, "temperature")); CHECK(r.s.pullN() > 20); r.run(.6); CHECK(r.s.pullN() < 1); }
+static void boardHangs() { Rig r; r.ready(40); CHECK(r.s.on()); r.run(.12, true); CHECK(!r.s.on()); CHECK(r.s.pullN() == 0); }
+static void busLost() { Rig r; r.ready(40); r.s.dead = true; r.run(.3); CHECK(!r.s.on()); CHECK(r.m.core.fault); }
+static void emergencyStop() { Rig r; r.ready(40); r.s.estop = false; r.run(.002); CHECK(!r.s.on()); CHECK(r.m.core.fault); CHECK(!r.m.isEasing()); }
+static void driveFault() { Rig r; r.ready(20); r.s.fault = true; r.run(.3); CHECK(r.m.core.fault); CHECK(!r.m.isEasing()); }
+static void phoneLost() {
+  Rig r; r.ready(20); r.run(10); CHECK(r.m.core.active()); CHECK(fabs(kgOf(r.s.pullN()) - 20) < .3);   // no cut in mid-rep
+  r.hold(-.25); r.run(2.0); r.hold(0); r.run(2); CHECK(!r.m.core.active());                                // ends once the rope is home
+}
+static void heavierNeedsPull() {
+  Rig r; r.ready(10); Command c; c.op = Command::Op::Weight; c.kg = 30; r.send(c); r.run(3);
+  CHECK(fabs(kgOf(r.s.pullN()) - 10) < .3);                       // holding still: nothing changes
+  r.hold(.2); r.run(2); r.hold(0); r.run(6); CHECK(fabs(kgOf(r.s.pullN()) - 30) < .4);
+  c.kg = 8; r.send(c); r.run(6); CHECK(fabs(kgOf(r.s.pullN()) - 8) < .3);   // lighter: at once
+}
+static void rowing() {
+  Rig r; r.zero(); Command c; c.op = Command::Op::Start; c.row = true; r.send(c); r.run(.3); r.most = 0;
+  for (int i = 0; i < 6; i++) { r.hold(1.3); r.run(.9); r.hold(-.9); r.run(1.3); r.op(Command::Op::Seen); }
+  const auto s = r.m.status(); CHECK(!r.m.core.fault); CHECK(r.most > 50 && r.most < 225); CHECK(fabs(s.spm - 27.3) < 2); CHECK(s.watts > 10);
+  printf("  rowing: %.0f N peak, %.0f W, %.1f strokes/min\n", r.most, s.watts, s.spm);
+}
+static void otherDirection() {
+  auto l = config::limits(); l.payoutSign = -PAYOUT_SIGN; Rig r(-PAYOUT_SIGN, l); r.ready(20); CHECK(fabs(kgOf(r.s.pullN()) - 20) < .3);
+}
+static void busRate() {
+  Rig r; r.ready(20); int n = 0; uint32_t last = r.m.core.feedback.encoderAt, worst = 0;
+  for (int i = 0; i < 5000; i++) { r.run(.001); const uint32_t e = r.m.core.feedback.encoderAt; if (e != last) { worst = std::max(worst, e - last); last = e; n++; } }
+  printf("  control updates: %.0f a second, slowest gap %u ms\n", n / 5., worst); CHECK(n / 5. >= 45); CHECK(worst < 25);
+}
+static void hundredKilosLasts() {   // the weight comes down by itself long before the drive would trip, and no fault drops it
+  Rig r; r.zero(); r.start(100); r.run(.3); r.hold(.25); r.run(2); r.hold(0); double t = 0, lowest = 1e9;
+  while (r.m.status().targetKg > 99 && t < 200) { r.run(.1); t += .1; }
+  printf("  100 kg held still: eased after %.0f s\n", t); CHECK(t > 15 && t < 60); CHECK(r.m.status().eased);
+  const double before = kgOf(r.s.pullN()); r.run(.5); CHECK(before - kgOf(r.s.pullN()) < 10);   // a slide, not a drop
+  for (int i = 0; i < 300; i++) { r.run(.1); lowest = std::min(lowest, r.s.pullN()); }
+  CHECK(r.m.core.active()); CHECK(!r.m.core.fault); CHECK(kgOf(lowest) > 60 && kgOf(r.s.pullN()) < 70);
+  Command c; c.op = Command::Op::Weight; c.kg = 100; r.send(c); r.hold(.2); r.run(1); r.hold(0); r.run(8); CHECK(kgOf(r.s.pullN()) < 70);
+  r.op(Command::Op::Stop); r.run(2); r.start(100); CHECK(r.m.status().refused && !strcmp(r.m.status().refused, "motor_needs_rest"));
+  r.start(30); r.run(.2); CHECK(r.m.core.active()); r.op(Command::Op::Stop); r.run(150); r.start(100); r.run(.1); CHECK(r.m.core.active());
+}
+static void heavyStopEases() { Rig r; r.ready(100); r.op(Command::Op::Stop); r.run(.25); CHECK(kgOf(r.s.pullN()) > 50); r.run(.8); CHECK(r.s.pullN() < 1); CHECK(!r.s.on()); }
+static void fiveHeavyReps() {
+  Rig r; r.zero(); r.start(100); r.run(.3); r.hold(.4); r.run(.5); r.hold(0); r.run(8);
+  for (int i = 0; i < 5; i++) { r.hold(.5); r.run(1.2); r.hold(-.5); r.run(1.2); }
+  CHECK(r.m.status().reps == 5); CHECK(!r.m.status().eased); CHECK(!r.m.core.fault); CHECK(r.m.core.letGoCount == 0);
+  printf("  5 reps at 100 kg: %.0f%% of the overload time used\n", r.m.status().heat * 100);
+}
+int main() {
+#define RUN(f) printf("%s\n", #f); f()
+  RUN(boot); RUN(stuckEnable); RUN(lockedBuild); RUN(needsZero); RUN(findZero); RUN(rightWeight); RUN(reps); RUN(repTargetEndsSet); RUN(slamHomeEndsSet); RUN(letGo); RUN(stopEases); RUN(faultEases);
+  RUN(boardHangs); RUN(busLost); RUN(emergencyStop); RUN(driveFault); RUN(phoneLost); RUN(heavierNeedsPull); RUN(rowing); RUN(otherDirection); RUN(busRate);
+  RUN(hundredKilosLasts); RUN(heavyStopEases); RUN(fiveHeavyReps);
+  if (failed) printf("\n%d CHECKS FAILED\n", failed); else printf("\nall passed\n");
+  return failed != 0;
+}

@@ -1,0 +1,13 @@
+partdown 3
+part "Rack pin" {
+  material "1018 steel"
+  color "#8f969d"
+  made by turn
+  param d = 15.5 mm in 14..25 mm "Fits the rack's holes"
+  sketch head_plan on xz(-47 mm) { head = circle(d: 24 mm, center: [0, -10 mm]) }
+  head = extrude(head_plan, 5 mm, down: true)
+  sketch pin_plan on xz(-47 mm) { pin = circle(d: d, center: [0, -10 mm]) }
+  pin = extrude(pin_plan, 42 mm, down: true)
+  lead = chamfer(edges(pin.end), 2 mm)
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

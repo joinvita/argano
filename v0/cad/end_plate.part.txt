@@ -1,0 +1,16 @@
+partdown 3
+part "End plate" {
+  material "6061-T6"
+  color "#b9bec4"
+  made by machine
+  param thick = 16 mm in 16..20 mm "Thickness"
+  sketch plan on yz(87 mm) { outline = rect(89 mm, 122 mm, center: [2.5 mm, -10 mm]) }
+  plate = extrude(plan, thick)
+  shaft_bore = hole(plate.left, at: [0, 0], d: 32 mm)
+  bearing_seat = hole(plate.left, at: [0, 0], d: 40 mm, depth: 14 mm)
+  back_bolts = hole(plate.back, at: [[-95 mm, -48 mm], [-95 mm, 20 mm]], thread: "M8", depth: 20 mm)
+  front_bolts = hole(plate.front, at: [[95 mm, -48 mm], [95 mm, 20 mm]], thread: "M8", depth: 20 mm)
+  // Wires pass from the motor side to the controller here
+  wire_hole = hole(plate.left, at: [-30 mm, 38 mm], d: 12 mm)
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

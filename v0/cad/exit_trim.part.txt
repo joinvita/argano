@@ -1,0 +1,12 @@
+partdown 3
+part "Exit trim ring" {
+  material "PETG"
+  color "#e8622c"
+  made by print(walls: 4, infill: 25)
+  sketch plan on xz(66.5 mm) { flat = circle(d: 89.5 mm, center: [0, -21.5 mm]) - circle(d: 85.5 mm, center: [0, -21.5 mm]) }
+  sleeve = extrude(plan, 3.5 mm)
+  sketch lip_plan on xz(70 mm) { flat = circle(d: 97 mm, center: [0, -21.5 mm]) - circle(d: 85.5 mm, center: [0, -21.5 mm]) }
+  lip = extrude(lip_plan, 2.5 mm)
+  soft = chamfer(edges(lip.end), 0.8 mm)
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

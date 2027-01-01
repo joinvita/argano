@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include <Arduino.h>
+#include <WebServer.h>
+#include <WiFi.h>
+#include "machine.h"
+#include "secrets.h"
+#include "web_page.h"
+
+static_assert(sizeof(AP_PASSWORD) > 8, "Set AP_PASSWORD in include/secrets.h to 8 characters or more");
+constexpr int PIN_RS485_TX = 17, PIN_RS485_RX = 18, PIN_PUMP = 5, PIN_STOP = 6;
+
+struct BoardHal : Hal {
+  bool level = false;
+  void write(const uint8_t* d, size_t n) override { Serial1.write(d, n); }
+  int read() override { return Serial1.read(); }
+  void pumpEdge() override { level = !level; digitalWrite(PIN_PUMP, level); }
+  bool stopClosed() override { return digitalRead(PIN_STOP) == LOW; }
+};
+static BoardHal hal;
+static Machine machine(hal);
+static WebServer web(80);
+static QueueHandle_t commands;
+static portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
+static Status latest;
+
+static void controlTask(void*) {
+  TickType_t wake = xTaskGetTickCount();
+  for (;;) {
+    Command c;
+    while (xQueueReceive(commands, &c, 0) == pdTRUE) machine.command(c, millis());
+    machine.tick(micros(), millis());
+    const Status s = machine.status();
+    portENTER_CRITICAL(&lock); latest = s; portEXIT_CRITICAL(&lock);
+    vTaskDelayUntil(&wake, pdMS_TO_TICKS(1));
+  }
+}
+// Another web page open on the phone cannot send this header without permission, so it cannot drive the machine.
+static bool ours() { if (web.hasHeader("X-Trainer")) return true; web.send(403, "text/plain", "no"); return false; }
+static bool post(const Command& c) { return xQueueSend(commands, &c, 0) == pdTRUE; }
+
+static void sendStatus() {
+  if (!ours()) return;
+  Command seen; post(seen);
+  Status s; portENTER_CRITICAL(&lock); s = latest; portEXIT_CRITICAL(&lock);
+  static char b[700];
+  snprintf(b, sizeof b,
+    "{\"state\":\"%s\",\"problem\":\"%s\",\"refused\":\"%s\",\"zero\":%d,\"row\":%d,\"letGo\":%d,\"gate\":%d,\"eased\":%d,\"kg\":%.1f,\"target\":%.1f,\"max\":%.1f,"
+    "\"m\":%.3f,\"mps\":%.2f,\"reps\":%u,\"watts\":%.0f,\"spm\":%.1f,\"volts\":%.0f,\"driveC\":%.0f,\"motorC\":%.0f,\"load\":%.0f,\"heat\":%.2f,\"counts\":%ld,\"busErrors\":%u}",
+    s.state, s.problem ? s.problem : "", s.refused ? s.refused : "", s.referenced, s.rowing, s.letGo, s.gate, s.eased, s.kg, s.targetKg, s.maxKg,
+    s.posM, s.mps, unsigned(s.reps), s.watts, s.spm, s.volts, s.driveC, s.motorC, s.loadPercent, s.heat, long(s.counts), unsigned(s.busErrors));
+  web.send(200, "application/json", b);
+}
+static void receiveCommand() {
+  if (!ours()) return;
+  const String op = web.arg("op"); Command c;
+  if (op == "stop") c.op = Command::Op::Stop;
+  else if (op == "zero") c.op = Command::Op::FindZero;
+  else if (op == "reset") c.op = Command::Op::Reset;
+  else if (op == "weight" && web.hasArg("kg")) { c.op = Command::Op::Weight; c.kg = web.arg("kg").toFloat(); }
+  else if (op == "start") {
+    c.op = Command::Op::Start; c.row = web.arg("mode") == "row"; c.kg = web.arg("kg").toFloat();
+    if (!c.row && !kinetiq::parseMode(web.arg("mode").c_str(), c.mode)) { web.send(400, "text/plain", "mode"); return; }
+    if (web.hasArg("percent")) c.percent = web.arg("percent").toFloat();
+    c.reps = uint16_t(constrain(web.arg("reps").toInt(), 0L, 100L));
+    c.gear = uint8_t(constrain(web.arg("gear").toInt(), 0L, 255L)); c.drag = uint8_t(constrain(web.arg("drag").toInt(), 0L, 255L));
+  } else { web.send(400, "text/plain", "op"); return; }
+  web.send(post(c) ? 200 : 503, "text/plain", "");
+}
+
+void setup() {
+  pinMode(PIN_PUMP, OUTPUT); digitalWrite(PIN_PUMP, LOW); pinMode(PIN_STOP, INPUT_PULLUP);
+  Serial.begin(115200);
+  Serial1.begin(115200, SERIAL_8N1, PIN_RS485_RX, PIN_RS485_TX); Serial1.setRxTimeout(1);   // the drive's factory speed
+  commands = xQueueCreate(8, sizeof(Command));
+  // Above everything else on this core. If it stops for any reason, so do the pulses on PIN_PUMP, and the motor is off.
+  xTaskCreatePinnedToCore(controlTask, "control", 8192, nullptr, 20, nullptr, 1);
+  WiFi.mode(WIFI_AP); WiFi.softAP(AP_NAME, AP_PASSWORD);
+  static const char* headers[] = {"X-Trainer"}; web.collectHeaders(headers, 1);
+  web.on("/", HTTP_GET, [] { web.send_P(200, "text/html", PAGE); });
+  web.on("/status", HTTP_GET, sendStatus);
+  web.on("/command", HTTP_POST, receiveCommand);
+  web.begin();
+  Serial.printf("Join Wi-Fi '%s' and open http://%s\n", AP_NAME, WiFi.softAPIP().toString().c_str());
+}
+void loop() { web.handleClient(); delay(2); }

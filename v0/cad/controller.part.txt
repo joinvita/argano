@@ -1,0 +1,15 @@
+partdown 3
+part "Controller board" {
+  material "FR4" (density: 1850 kg/m3, modulus: 22 GPa, yield: 300 MPa)
+  color "#1d6b4f"
+  bought
+  designation "ESP32-S3-DevKitC-1 with RS485 module and enable circuit, see WIRING.md"
+  sketch plan on xz(-40 mm) { board = rect(44 mm, 96 mm, center: [130 mm, -10 mm], corner: 2 mm) }
+  board = extrude(plan, 1.6 mm)
+  sketch posts_plan on board.back { posts = repeat(circle(d: 6 mm), at: [[-112 mm, -54 mm], [-148 mm, -54 mm], [-112 mm, 34 mm], [-148 mm, 34 mm]]) }
+  posts = extrude(posts_plan, 7 mm)
+  sketch chips_plan on board.front { chips = rect(18 mm, 25 mm, center: [130 mm, 18 mm]) + rect(14 mm, 20 mm, center: [130 mm, -16 mm]) + rect(30 mm, 11 mm, center: [130 mm, -46 mm]) }
+  chips = extrude(chips_plan, 6 mm)
+  color chips "#3a4047"
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

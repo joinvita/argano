@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Read the safety page first
+    url: https://github.com/joinvita/argano/blob/main/SAFETY.md
+    about: What can hurt you, and what has not been checked.

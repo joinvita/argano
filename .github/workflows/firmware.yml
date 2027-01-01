@@ -1,0 +1,25 @@
+name: Firmware
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: v0/firmware
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests against a simulated drive
+        run: ./test/run.sh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile for the ESP32-S3
+        run: |
+          pip install platformio
+          sed 's/AP_PASSWORD ""/AP_PASSWORD "compile-only"/' include/secrets.h.example > include/secrets.h
+          pio run

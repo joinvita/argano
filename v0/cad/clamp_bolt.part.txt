@@ -1,0 +1,14 @@
+partdown 3
+part "Clamp bolt M10" {
+  material "1018 steel"
+  color "#c3c8cd"
+  bought
+  designation "ISO 4017 M10 × 100 mm, 8.8, with washer"
+  sketch washer_plan on xy { washer = circle(d: 20 mm) }
+  washer = extrude(washer_plan, 2 mm)
+  sketch head_plan on washer.top { head = ngon(6, across: 17 mm) }
+  head = extrude(head_plan, 6.4 mm)
+  sketch rod_plan on xy { rod = circle(d: 10 mm) }
+  rod = extrude(rod_plan, 98 mm, down: true)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

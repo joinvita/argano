@@ -1,0 +1,19 @@
+partdown 3
+part "Drum cover" {
+  material "PETG"
+  color "#31373e"
+  made by print(walls: 4, infill: 25)
+  or made by print(process: "SLS"), material "PA12"
+  param wall = 3 mm in 2.5..4 mm "Wall"
+  let y0 = -70 mm
+  // Soft-fronted channel, open at the back, that slides over the frame
+  sketch plan on yz(-148.5 mm) { outline = path([59 mm, -75 mm], line([59 mm, 55 mm]), line([-50 mm, 55 mm]), arc([y0, 35 mm], center: [-50 mm, 35 mm], way: ccw), line([y0, -55 mm]), arc([-50 mm, -75 mm], center: [-50 mm, -55 mm], way: ccw)) }
+  channel = extrude(plan, 252.5 mm)
+  hollow = shell(open: channel.back + channel.left + channel.right, wall: wall)
+  // Clearance round the turning rope exit
+  sketch exit_plan on channel.front { opening = circle(d: 90 mm, center: [0, -21.5 mm]) }
+  exit_opening = cut(exit_plan, depth: 8 mm)
+  // Goes through the top and bottom walls alike
+  screw_holes = hole(channel.top, at: [[-120 mm, 53 mm], [75 mm, 53 mm]], d: 4.5 mm)
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

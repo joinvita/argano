@@ -1,0 +1,6 @@
+* text=auto
+*.sh text eol=lf
+*.step text eol=lf linguist-generated
+*.stl binary
+*.3mf binary
+*.webp binary

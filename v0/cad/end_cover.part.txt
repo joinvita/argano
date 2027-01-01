@@ -1,0 +1,21 @@
+partdown 3
+part "Controller cover" {
+  material "PETG"
+  color "#31373e"
+  made by print(walls: 4, infill: 25)
+  or made by print(process: "SLS"), material "PA12"
+  param wall = 3 mm in 2.5..4 mm "Wall"
+  let y0 = -70 mm
+  // Soft-fronted channel, open at the back, that slides over the frame
+  sketch plan on yz(104.5 mm) { outline = path([59 mm, -75 mm], line([59 mm, 55 mm]), line([-50 mm, 55 mm]), arc([y0, 35 mm], center: [-50 mm, 35 mm], way: ccw), line([y0, -55 mm]), arc([-50 mm, -75 mm], center: [-50 mm, -55 mm], way: ccw)) }
+  channel = extrude(plan, 58.5 mm)
+  // Rounded end
+  end_round = fillet(edges(channel.right, channel.side(seg[1]) + channel.side(seg[2]) + channel.side(seg[3]) + channel.side(seg[4]) + channel.side(seg[5])), 14 mm)
+  hollow = shell(open: channel.back + channel.left, wall: wall)
+  stop_hole = hole(channel.right, at: [-8 mm, -10 mm], d: 22.5 mm)
+  sketch vent_plan on channel.top { slots = repeat(slot(from: [0, -32 mm], to: [0, 24 mm], width: 4 mm), at: row(from: [114 mm, 0], to: [142 mm, 0], count: 4)) }
+  vents = cut(vent_plan, depth: 6 mm)
+  // Goes through the top and bottom walls alike
+  screw_holes = hole(channel.top, at: [[115 mm, 53 mm], [143 mm, 53 mm]], d: 4.5 mm)
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

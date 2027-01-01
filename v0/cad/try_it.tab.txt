@@ -1,0 +1,290 @@
+{
+ "title": "Try it",
+ "about": "Row against the machine, then look inside",
+ "show": "world",
+ "format": "4.163",
+ "physics": 8,
+ "result": "illustrated",
+ "place": "garage",
+ "floor": {
+  "z": "-1100 mm"
+ },
+ "design": {
+  "fixed": true
+ },
+ "joints": {
+  "pull": {
+   "sound": "motor"
+  }
+ },
+ "ropes": [
+  {
+   "path": [
+    [
+     "swivel",
+     0,
+     0,
+     "100 mm"
+    ],
+    [
+     "stop_ball",
+     0,
+     0,
+     "-13 mm"
+    ]
+   ],
+   "d": "3 mm",
+   "length": "2 mm",
+   "stiffness": "0.001 N/mm",
+   "color": "#2f7fe0"
+  }
+ ],
+ "props": {
+  "rack": {
+   "fixed": true,
+   "at": [
+    0,
+    "96.5 mm",
+    0
+   ],
+   "material": "1018 steel",
+   "shapes": [
+    {
+     "box": [
+      "75 mm",
+      "75 mm",
+      "2300 mm"
+     ],
+     "at": [
+      0,
+      0,
+      "50 mm"
+     ],
+     "color": "#3b6ea8",
+     "ghost": true
+    }
+   ]
+  }
+ },
+ "scenes": [
+  {
+   "title": "Cable row",
+   "duration": "9 s",
+   "expect": [
+    "joint of pull under 5 mm"
+   ],
+   "inputs": [
+    "39 mm < drum.d < 41 mm"
+   ],
+   "actors": {
+    "sam": {
+     "model": "man",
+     "at": [
+      0,
+      "-900 mm",
+      "-1100 mm"
+     ],
+     "facing": "90 deg"
+    }
+   },
+   "camera": {
+    "from": [
+     "58 deg",
+     "8 deg"
+    ],
+    "at": [
+     0,
+     "-420 mm",
+     "-150 mm"
+    ],
+    "span": "2700 mm"
+   },
+   "electronics": {
+    "loop": {
+     "moving": "1"
+    },
+    "outputs": [
+     {
+      "mark": "Pull at 100 kg",
+      "at": [
+       "handle",
+       0,
+       0,
+       "92 mm"
+      ],
+      "force": "100 kg * gravity",
+      "toward": [
+       0,
+       1,
+       0
+      ],
+      "most": "100 kg * gravity"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "t": "0.5 s",
+     "for": "1 s",
+     "drive": "pull",
+     "to": "400 mm",
+     "by": "sam.hands",
+     "grip": [
+      "handle",
+      0,
+      0,
+      "92 mm"
+     ],
+     "most": "1500 N",
+     "hold": "0.2 s",
+     "button": "Row"
+    },
+    {
+     "t": "1.7 s",
+     "for": "1.5 s",
+     "drive": "pull",
+     "to": 0,
+     "by": "sam.hands",
+     "grip": [
+      "handle",
+      0,
+      0,
+      "92 mm"
+     ],
+     "most": "1500 N",
+     "hold": "0.1 s"
+    },
+    {
+     "t": "3.3 s",
+     "for": "1 s",
+     "drive": "pull",
+     "to": "400 mm",
+     "by": "sam.hands",
+     "grip": [
+      "handle",
+      0,
+      0,
+      "92 mm"
+     ],
+     "most": "1500 N",
+     "hold": "0.2 s"
+    },
+    {
+     "t": "4.5 s",
+     "for": "1.5 s",
+     "drive": "pull",
+     "to": 0,
+     "by": "sam.hands",
+     "grip": [
+      "handle",
+      0,
+      0,
+      "92 mm"
+     ],
+     "most": "1500 N",
+     "hold": "0.1 s"
+    },
+    {
+     "t": "6.1 s",
+     "for": "1 s",
+     "drive": "pull",
+     "to": "400 mm",
+     "by": "sam.hands",
+     "grip": [
+      "handle",
+      0,
+      0,
+      "92 mm"
+     ],
+     "most": "1500 N",
+     "hold": "0.2 s"
+    },
+    {
+     "t": "7.3 s",
+     "for": "1.5 s",
+     "drive": "pull",
+     "to": 0,
+     "by": "sam.hands",
+     "grip": [
+      "handle",
+      0,
+      0,
+      "92 mm"
+     ],
+     "most": "1500 N",
+     "hold": "999 s"
+    }
+   ]
+  },
+  {
+   "title": "See inside",
+   "duration": "9 s",
+   "expect": [
+    "joint of pull under 5 mm"
+   ],
+   "inputs": [
+    "39 mm < drum.d < 41 mm"
+   ],
+   "camera": {
+    "from": [
+     "28 deg",
+     "24 deg"
+    ],
+    "at": [
+     "-90 mm",
+     "-60 mm",
+     0
+    ],
+    "span": "900 mm"
+   },
+   "steps": [
+    {
+     "t": "0.3 s",
+     "for": "1 s",
+     "change": "drum_cover",
+     "opacity": 0.06,
+     "button": "Open it up"
+    },
+    {
+     "t": "0.3 s",
+     "for": "1 s",
+     "change": "motor_cover",
+     "opacity": 0.06
+    },
+    {
+     "t": "0.3 s",
+     "for": "1 s",
+     "change": "end_cover",
+     "opacity": 0.06
+    },
+    {
+     "t": "0.3 s",
+     "for": "1 s",
+     "change": "front_plate",
+     "opacity": 0.06
+    },
+    {
+     "t": "0.3 s",
+     "for": "1 s",
+     "change": "exit_trim",
+     "opacity": 0.06
+    },
+    {
+     "t": "1.6 s",
+     "for": "3 s",
+     "drive": "pull",
+     "to": "1200 mm",
+     "most": "1500 N",
+     "button": "Unwind"
+    },
+    {
+     "t": "5 s",
+     "for": "3 s",
+     "drive": "pull",
+     "to": 0,
+     "most": "1500 N"
+    }
+   ]
+  }
+ ]
+}

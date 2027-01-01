@@ -1,0 +1,10 @@
+partdown 3
+part "Sliding key" {
+  material "1018 steel"
+  color "#6f767d"
+  bought
+  designation "DIN 6885 A 6 × 6 × 171 mm, cut from key steel"
+  sketch plan on xy(6.5 mm) { slot = slot(from: [-85 mm, 0], to: [80 mm, 0], width: 5.97 mm) }
+  key = extrude(plan, 6 mm)
+  frame axis = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+}

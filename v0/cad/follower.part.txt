@@ -1,0 +1,19 @@
+partdown 3
+part "Groove follower" {
+  material "Aluminium bronze" (density: 7600 kg/m3, modulus: 115 GPa, yield: 240 MPa)
+  color "#c8963e"
+  made by machine
+  or made by print(infill: 100), material "PA12"
+  // Foot, screwed to the back plate over the rack pin's head
+  sketch foot_plan on xz(-47 mm) { foot = rect(44 mm, 48 mm, center: [-12 mm, 0], corner: 3 mm) }
+  foot = extrude(foot_plan, 7 mm)
+  sketch shoe_plan on xz(-41 mm) { shoe = rect(14 mm, 26 mm, center: [-11.5 mm, 0]) }
+  shoe = extrude(shoe_plan, 25 mm)
+  sketch room on yz { drum = circle(d: 41 mm) }
+  hollow = cut(room)
+  // Four teeth ride in empty groove beside the rope, and push the drum along as it turns
+  tooth = tube(along: [[-16.72 mm, 20.9 mm, -5 mm], [-16.53 mm, 20.9 mm, 5 mm]], d: 2.2 mm)
+  teeth = repeat(tooth, count: 4, by: [3.5 mm, 0, 0])
+  screws = hole(foot.front, at: [[-28 mm, -18 mm], [-28 mm, 18 mm]], d: 5.5 mm)
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

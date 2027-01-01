@@ -1,0 +1,10 @@
+partdown 3
+part "Exit retaining ring" {
+  material "6061-T6"
+  color "#b9bec4"
+  made by turn
+  sketch plan on xy(37 mm) { flat = circle(d: 65 mm) - circle(d: 22 mm) }
+  ring = extrude(plan, 5 mm)
+  holes = hole(ring.bottom, at: ring(center: [0, 0], d: 42 mm, count: 3), d: 5.5 mm)
+  frame axis = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

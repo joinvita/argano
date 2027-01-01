@@ -1,0 +1,70 @@
+{
+ "title": "Shaft at motor peak",
+ "format": "5.163",
+ "target": 1.5,
+ "body": "shaft",
+ "inputs": [
+  "264 kg * gravity * 21.5 mm",
+  "shaft.d",
+  "abs(main_bearing.xmin + 144 mm) < 1 mm",
+  "abs(end_bearing.xmin - 89 mm) < 1 mm"
+ ],
+ "partMaterial": "4140 steel",
+ "madeFor": {
+  "loads": "source=d1lq74502166136261;axis=z;parts=067et,1,1 067zc,8,2 0fz8m,12,0 232r6,1,1 2blx4,1,0 2exv5,1,0 2qf2c,1,1 34wti,1,1 5ft18,1,1 8yuns,1,1 9qtd1,1,0 ac20g,1,1 bf9sk,4,0 fnzsq,1,0 gldr2,1,0 h3v7s,1,0 jcxzl,4,0 kfu2l,1,0 kjl90,2,0 ls0oa,1,0 n0uo5,1,0 nwgds,1,1 opphb,1,1 rfz6d,1,0 talwn,2,0 uojy0,1,0 w3ryk,1,0 wbf86,1,0 xqoif,1,0 y2u18,1,1 z36xo,1,0 zjb9b,4,0;067et:contact=-150,102,-150,-149 -20,20,-20,20 -19.9,19.9,-19.9,19.9;067zc:contact=-150,102,-144,89,-130,101 -20,20,-20,-20,20,20 -19.9,19.9,-19.9,-19.9,19.9,19.9;232r6:contact=-150,102,-150,-150 -20,20,-20,20 -19.9,19.9,-19.9,19.9;2qf2c:contact=-150,102,87,102 -20,20,-20,20 -19.9,19.9,-19.9,19.9;34wti:contact=-150,102,-34,10 -20,20,16,20 -19.9,19.9,-19.9,19.9;5ft18:contact=-150,102,-149.9,-106.5 -20,20,-11,11 -19.9,19.9,-11,13.4;8yuns:contact=-150,102,-148.5,102 -20,20,-20,20 -19.9,19.9,-19.9,19.9;ac20g:contact=-150,102,-26.9,83.1 -20,20,-20,20 -19.9,19.9,-19.9,19.9;nwgds:contact=-150,102,-1.4,1.5 -20,20,-20,0 -19.9,19.9,-19.9,-19.9;opphb:contact=-150,102,-87.9,83 -20,20,-3,3 -19.9,19.9,6.5,12.5;y2u18:contact=-150,102,-150,-130 -20,20,-20,20 -19.9,19.9,-19.9,19.9;y2u18:material=6061-T6;8yuns:material=PETG;5ft18:material=4140 steel;067zc:material=52100 steel;264 kg * gravity * 21.5 mm @  @ ((264000*9806.65*21.5)/1000000)=55662.55;shaft.d @ shaft.d:mm1:20 @ shaft.d=20;abs(main_bearing.xmin + 144 mm) < 1 mm @ main_bearing.xmin:mm1:-144 @ abs(main_bearing.xmin+144) < 1=true;abs(end_bearing.xmin - 89 mm) < 1 mm @ end_bearing.xmin:mm1:89 @ abs(end_bearing.xmin-89) < 1=true;y2u18:layout=10900,0,-142,2.5,-10,252,40,39.8;2qf2c:layout=10900,0,95,2.5,-10,252,40,39.8;8yuns:layout=32800,0,-22.3,-5.5,-10,252,40,39.8;opphb:layout=1030,0,-2.5,0,9.5,252,40,39.8;ac20g:layout=5720,0,28.1,0,0,252,40,39.8;067zc:layout=20300,51.7,-5.2,-54.5,-16.1,252,40,39.8;#=h7ac7j",
+  "touches": "0=1;0:y2u18=0.46;0:8yuns=1;0:5ft18=0.99;0:067zc=0.36;1=1;1:8yuns=1;1:ac20g=1;2=1;2:8yuns=1;2:opphb=1;2:ac20g=0.66;3=1;3:y2u18=1;3:8yuns=1;3:067zc=0.76;4=1;4:2qf2c=1;4:8yuns=1;4:067zc=1",
+  "strength": "formed=;settings=1o5yncp;layers=",
+  "answer": "source=d1n1ep8n2166136261;axis=z;solid=1751670192;strength=1999176701;up=[0,0,1];asked=1756733611;seconds=3",
+  "edges": "lp1akv=x 0~0 -92.5~89 middle min0:80 max1:-85,y -9.96~-9.96 -10~10 near min:-10 min2:-3,z 0~0 -10~10 near min3:6.5 min:-10|keyway concave [0,0,-1] from [80,-3,6.5] to [83,3,10] 0t7z-s0yb-147-jc89-@iyhc|keyway concave [0,0,-1] from [-88,-3,6.5] to [-85,3,10] 0t7z-m3x4-147-0kdj-@wf8v|keyway flat [0,1,0] from [-85,-3,6.5] to [80,-3,9.54] 0t7z-lpm3-100-@v614|keyway flat [0,0,1] from [-88,-3,6.5] to [83,3,6.5] 0t7z-lpm3-99-@fjgj"
+ },
+ "partBox": [
+  [-150,-20,-20],
+  [102,20,20]
+ ],
+ "partUp": [0,0,1],
+ "down": [0,0,-1],
+ "clamps": [
+  {
+   "name": "Gearbox socket",
+   "faces": [
+    "socket hole [1,0,0] from [-150,-11,-11] to [-105,11,11] 0t7z-lpm3-289-@j7zg"
+   ]
+  }
+ ],
+ "forces": [
+  {
+   "name": "Rope pull",
+   "faces": [
+    "shaft convex [1,0,0] from [-92.5,-10,-10] to [89,10,10] 0t7z-vq3e-285-ijvu-nxn3-@yt1w"
+   ],
+   "spot": [0,"-9.96 mm",0],
+   "force": [0,"-2590 N",0],
+   "supports": false
+  },
+  {
+   "name": "Motor torque",
+   "faces": [
+    "keyway flat [0,-1,0] from [-85,3,6.5] to [80,3,9.54] 0t7z-lpm3-100-@9kbb",
+    "keyway flat [0,1,0] from [-85,-3,6.5] to [80,-3,9.54] 0t7z-lpm3-100-@v614"
+   ],
+   "torque": ["-55700 N·mm",0,0],
+   "supports": false
+  },
+  {
+   "name": "Main bearing",
+   "faces": [
+    "shaft convex [1,0,0] from [-150,-17.5,-17.5] to [-130,17.5,17.5] 0t7z-k4dz-179-s90l-nxn3-@x45e"
+   ],
+   "force": [0,"2405.71115 N",0],
+   "supports": true
+  },
+  {
+   "name": "End bearing",
+   "faces": [
+    "shaft convex [1,0,0] from [89,-8.5,-8.5] to [102,8.5,8.5] 0t7z-6prf-240-dxl4-nxn3-@jc3u"
+   ],
+   "force": [0,"1614.15458 N",0],
+   "supports": true
+  }
+ ]
+}
