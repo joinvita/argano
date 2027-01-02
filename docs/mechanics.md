@@ -145,3 +145,35 @@ Other sizes: `python3 tools/sizing.py --ratio 4`. Change `GEAR_RATIO` and `DRUM_
 4. **Left out to save money:** battery, charger, Raspberry Pi and a second motor.
 
 The machined metal is now the largest cost. A lathe and a mill would cut most of it.
+
+## Rack-unit mass budget
+
+The 16 kg figure excludes the drive box and handle and has not been verified on a scale.
+Run `uv run --with cadquery-ocp-novtk tools/mass.py` to integrate nominal STEP solids
+using the quantities and materials in the parts lists. Bought components are excluded.
+Use weighed or sliced prints and actual motor and gearbox masses before setting a final target.
+
+| Group | Calculated kg |
+|---|---:|
+| Back and front plates | 3.738 |
+| Shaft, drum, bronze nut and nut bracket | 1.422 |
+| Other machined parts | 2.271 |
+| All machined parts | 7.431 |
+| Printed shells and bracket at solid density | 0.784 |
+
+A first design target is 14 kg. Two changes worth investigating are:
+
+- A 20% mass reduction across the front and back plates would save 0.75 kg. Compare ribbed
+  or pocketed alternatives with the original stiffness, alignment and fatigue performance
+  under sideways pull, motor peak, rack preload and all mounting orientations. Preserve
+  the clamp threads, earthing point and bearing seats. No cut pattern is approved.
+- The rig drum is about 0.234 kg. Substituting it for the four sliding-drive parts would
+  save 1.19 kg before any additional support or guarding. This is a mass comparison only.
+  The 5 kg rig has no full-load rating. Verify winding, retained wraps, shaft overhang,
+  bearing life, braking and termination before considering a full-load variant.
+
+These estimates concern carrying and mounting the machine. Removing stationary metal
+does not reduce reflected motor inertia at the handle.
+
+See the [front and back plate comparison](../v0/preliminary/plate-study/README.md)
+for the simulated trade-offs. The original plates remain the build reference.
