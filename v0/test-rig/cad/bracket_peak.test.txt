@@ -1,0 +1,51 @@
+{
+ "title": "Bracket, motor at its peak",
+ "format": "5.163",
+ "target": 1.5,
+ "body": "gearbox_bracket",
+ "inputs": [
+  "264 kg * gravity"
+ ],
+ "partMaterial": "S235JR",
+ "madeFor": {
+  "loads": "source=dn7ohrl2166136261;axis=z;parts=14ecz,1,0 232r6,1,1 2exv5,1,0 5ft18,1,1 ac20g,1,1 by65e,15,11 gldr2,1,0 ji4vp,1,0 kg11u,1,1 m6emm,1,1 nwgds,1,1;232r6:contact=0,120,0,10 -70,70,-45,45 -65,55,-45,45;5ft18:contact=0,120,10.2,47.5 -70,70,-11,11 -65,55,-11,13.4;ac20g:contact=0,120,12.5,72 -70,70,-32,32 -65,55,-32,32;by65e:contact=0,120,0,40.3,54.2,110 -70,70,-65,-6,6,65 -65,55,-65,-37.5,-22.5,40.4;kg11u:contact=0,120,0,120 -70,70,-70,70 -65,55,-65,-65;m6emm:contact=0,120,12,97 -70,70,-44,44 -65,55,-55,42;nwgds:contact=0,120,38,41 -70,70,-70,0 -65,55,21.5,24.5;by65e:material=304 stainless;kg11u:material=Birch plywood;264 kg * gravity @  @ ((264000*9806.65)/1000000)=2588.956;232r6:layout=10400,0,-47.8,0,0,120,140,120;#=5zmdml",
+  "touches": "0=1;0:by65e=1;1=1;1:kg11u=1;2=1;2:232r6=1",
+  "strength": "formed=;settings=1o5yncp;layers=;figures=3228409376;yield=235",
+  "answer": "source=dn7ohrl2166136261;axis=z;solid=3530654622;strength=2506472245;up=[0,0,1];asked=1126058092;seconds=4",
+  "edges": "k3qfsv=x 39.5~39.5 0~10 near max:10 max:10,y 0~0 -40.05~40.05 middle min0:32.86 max1:-32.86,z 23~23 -40.05~40.05 near max:40.05 min:-40.05|gearbox_bolts hole [1,0,0] from [0,32.86,32.86] to [10,37.86,37.86] 0t7z-kr0e-314-8622-uml4-@3m9f|gearbox_bolts hole [1,0,0] from [0,-37.86,32.86] to [10,-32.86,37.86] 0t7z-c520-314-z4kz-12ab-@x7sc"
+ },
+ "partBox": [
+  [0,-70,-65],
+  [120,70,55]
+ ],
+ "partUp": [0,0,1],
+ "down": [0,0,-1],
+ "clamps": [
+  {
+   "name": "Foot bolts",
+   "faces": [
+    "foot_bolts hole [0,0,-1] from [29.75,-62.25,-65] to [40.25,-51.75,-55] 0t7z-lbb2-299-augc-jmww-@a2b2",
+    "foot_bolts hole [0,0,-1] from [29.75,51.75,-65] to [40.25,62.25,-55] 0t7z-bkrc-299-uhg3-d5zx-@f6g5",
+    "foot_bolts hole [0,0,-1] from [96.75,-62.25,-65] to [107.25,-51.75,-55] 0t7z-em1k-299-d5zx-uhg3-@4bbk",
+    "foot_bolts hole [0,0,-1] from [96.75,51.75,-65] to [107.25,62.25,-55] 0t7z-seke-299-jmww-augc-@dpev"
+   ]
+  },
+  {
+   "name": "Board",
+   "faces": [
+    "bar flat [0,0,-1] from [0,-70,-65] to [120,70,-65] 0t7z-lpm3-98-@8e44"
+   ],
+   "rests": true
+  }
+ ],
+ "forces": [
+  {
+   "name": "Rope at the drum",
+   "faces": [
+    "pilot hole [1,0,0] from [0,-40.05,-40.05] to [10,40.05,40.05] 0t7z-lpm3-39-@t5vt"
+   ],
+   "through": ["39.5 mm",0,"23 mm"],
+   "force": [0,"-2590 N",0]
+  }
+ ]
+}

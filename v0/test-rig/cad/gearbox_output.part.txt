@@ -1,0 +1,14 @@
+partdown 3
+part "Gearbox output shaft" {
+  material "4140 steel"
+  color "#8f969d"
+  bought
+  // Comes with the gearbox, and is a part of its own only so that it can turn
+  designation ""
+  sketch shaft_plan on yz(10.2 mm) { outline = circle(d: 21.97 mm) }
+  shaft = extrude(shaft_plan, 37.3 mm)
+  sketch key_plan on yz(16.5 mm) { key = rect(5.95 mm, 3.5 mm, center: [0, 11.6 mm]) }
+  key = extrude(key_plan, 30 mm)
+  end_thread = hole(shaft.end, at: [0, 0], thread: "M8", depth: 16 mm)
+  frame axis = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+}

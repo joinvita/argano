@@ -1,0 +1,15 @@
+partdown 3
+part "Base board" {
+  material "Birch plywood" (density: 680 kg/m3, modulus: 9 GPa, yield: 40 MPa)
+  color "#d9b88a"
+  made by saw then drill
+  param thick = 24 mm in 21..30 mm "Board thickness"
+  sketch plan on xy(-65 mm) { outline = rect(400 mm, 1000 mm, center: [-40 mm, -380 mm], corner: 8 mm) }
+  board = extrude(plan, thick, down: true)
+  // Four bolts for the gearbox bracket, then a pair for each exit position: 100, 200, 400 and 700 mm from the drum
+  sketch hole_plan on xy(-65 mm) { bolts = repeat(circle(d: 10.5 mm), at: [[35 mm, -57 mm], [35 mm, 57 mm], [102 mm, -57 mm], [102 mm, 57 mm], [7.5 mm, -155 mm], [71.5 mm, -155 mm], [7.5 mm, -255 mm], [71.5 mm, -255 mm], [7.5 mm, -455 mm], [71.5 mm, -455 mm], [7.5 mm, -755 mm], [71.5 mm, -755 mm]]) }
+  bolt_holes = cut(hole_plan, depth: thick + 1 mm)
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame axle = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+  frame exit_row = place(origin: [39.5 mm, 0, -65 mm], z: [0, -1, 0], x: [1, 0, 0])
+}

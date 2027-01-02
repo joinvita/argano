@@ -13,6 +13,10 @@ static int failed = 0;
 #define CHECK(x) do { if (!(x)) { failed++; printf("  FAIL %s:%d  %s\n", __func__, __LINE__, #x); } } while (0)
 
 constexpr double R = config::DRUM_RADIUS_M, G = config::GEAR_RATIO;
+// The simulated drum, written apart from the firmware's own formulas: the radius steps where the second layer ends.
+constexpr double R2 = config::SECOND_RADIUS_M, LAYER2 = SECOND_LAYER_TURNS, LAYER2_M = LAYER2 * 2 * M_PI * R2;
+static double radiusOut(double x) { return x < LAYER2_M ? R2 : R; }
+static double turnsOut(double x) { return x < LAYER2_M ? x / (2 * M_PI * R2) : LAYER2 + (x - LAYER2_M) / (2 * M_PI * R); }
 struct Sim : Hal {
   uint32_t us = 0; std::map<uint16_t, uint16_t> reg; std::deque<std::pair<uint32_t, uint8_t>> line;
   uint32_t replyDelayUs = 0;
@@ -39,8 +43,8 @@ struct Sim : Hal {
     if (a == rejectReg || (noMotorRegister && d[1] == 3 && a <= 0x4031 && a + w > 0x4031)) r = {d[0], uint8_t(d[1] | 0x80), 3};
     else if (d[1] == 6) { reg[a] = w; if (a == 0x0341 && w && reg[0x0A05]) storedTorque = true; r.assign(d, d + 6); }
     else {
-      const int32_t c = int32_t(123456 + sign * x / (2 * M_PI * R) * G * 10000);
-      reg[0x4016] = uint16_t(c); reg[0x4017] = uint16_t(uint32_t(c) >> 16); reg[0x4001] = uint16_t(int16_t(lround(sign * v / (2 * M_PI * R) * 60 * G)));
+      const int32_t c = int32_t(123456 + sign * (LAYER2 > 0 ? turnsOut(x) : x / (2 * M_PI * R)) * G * 10000);
+      reg[0x4016] = uint16_t(c); reg[0x4017] = uint16_t(uint32_t(c) >> 16); reg[0x4001] = uint16_t(int16_t(lround(sign * v / (2 * M_PI * radius()) * 60 * G)));
       reg[0x4003] = uint16_t(int16_t(torqueNow)); reg[0x4006] = uint16_t(volts * 10); reg[0x4030] = uint16_t(driveC * 10); reg[0x4031] = uint16_t(motorC * 10);
       reg[0x410A] = fault ? 3 : on() ? 2 : 1;
       r = {d[0], 3, uint8_t(2 * w)}; for (int i = 0; i < w; i++) { r.push_back(reg[a + i] >> 8); r.push_back(uint8_t(reg[a + i])); }
@@ -51,11 +55,12 @@ struct Sim : Hal {
     if (a == 0x0341 && corruptTorqueReplies) { --corruptTorqueReplies; r.back() ^= 1; }
     uint32_t t = us + 695 + 1000 + replyDelayUs; for (uint8_t b : r) { t += 87; line.push_back({t, b}); }
   }
-  double pullN() const { return -sign * torqueNow / 1000 * config::MOTOR_RATED_NM * G / R; }   // + = reeling in
+  double radius() const { return LAYER2 > 0 ? radiusOut(x) : R; }
+  double pullN() const { return -sign * torqueNow / 1000 * config::MOTOR_RATED_NM * G / radius(); }   // + = reeling in
   void physics(double dt) {
     double t = on() ? int16_t(reg[0x0341]) : 0;
     const double hi = reg[0x0343], lo = reg[0x0344]; t = std::min(hi, std::max(-lo, t));
-    const double rpm = sign * v / (2 * M_PI * R) * 60 * G;   // torque-mode speed limit
+    const double rpm = sign * v / (2 * M_PI * radius()) * 60 * G;   // torque-mode speed limit
     if (on() && t > 0 && rpm > reg[0x0347]) t = std::max(-lo, -(rpm - reg[0x0347]) * 20);
     if (on() && t < 0 && -rpm > reg[0x0348]) t = std::min(hi, (-rpm - reg[0x0348]) * 20);
     if (sign * t > 0) t *= brakeScale;   // less available payout torque
@@ -598,7 +603,27 @@ static void repsAfterWalkingOut() {
   go(.6); for (int i = 0; i < 5; i++) { go(1.1); go(.6); } CHECK(c.reps == 5); CHECK(fabs(c.bottom - .6) < .02 && fabs(c.top - 1.1) < .02);
   go(1.1); go(1.0); go(1.1); go(.95); go(1.1); go(.6); CHECK(c.reps == 6);     // small bounces at the top are not reps
 }
+// Built with -DSECOND_LAYER_TURNS for the 5 kg rig.
+static void twoLayers() {
+  auto l = config::limits(); CHECK(l.valid()); l.outerRadiusM = .03f; CHECK(!l.valid()); l.outerRadiusM = 0; CHECK(!l.valid());
+  for (int sign : {1,-1}) {
+    l = config::limits(); l.payoutSign = sign;
+    Rig r(sign, l); r.ready(5); CHECK(r.s.x < LAYER2_M - .2);
+    CHECK(fabs(kgOf(r.s.pullN()) - 5) < .15); CHECK(fabs(r.m.core.positionM - r.s.x) < .003);   // second layer
+    double least = 99, most = 0, off = 0;
+    for (double v : {.25, -.25, .25}) { r.hold(v); for (int i = 0; i < 1400 * 4; i++) { r.run(.001); const double kg = kgOf(r.s.pullN()); least = std::min(least, kg); most = std::max(most, kg); off = std::max(off, fabs(r.m.core.positionM - r.s.x)); } }
+    CHECK(!r.m.core.fault); CHECK(r.m.core.active()); CHECK(r.s.x > LAYER2_M + .3);
+    CHECK(least > 4.2); CHECK(most < 5.7); CHECK(off < .025);          // half a turn of the blend, the friction share and 20 ms of delay
+    r.hold(0); r.run(2); CHECK(fabs(kgOf(r.s.pullN()) - 5) < .15); CHECK(fabs(r.m.core.positionM - r.s.x) < .003);   // first layer
+    printf("  across both layers: %.2f to %.2f kg, rope read within %.0f mm\n", least, most, off * 1000);
+    r.fastestIn = 0; r.s.held = false; r.run(20); CHECK(!r.m.core.active()); CHECK(r.fastestIn < 1.6); CHECK(r.s.x < .05);
+    r.hold(0); r.s.x = config::MAX_TRAVEL_M - .05; r.m.core.referenced = false; r.run(1); r.s.held = false; r.op(Command::Op::FindZero); r.run(75);
+    CHECK(r.m.core.referenced); CHECK(!r.m.core.fault); CHECK(r.s.x < .005);      // Find zero from the far end, after a restart
+    Rig t(sign, l); t.ready(5); t.hold(.5); t.run(4); t.hold(0); t.run(1); CHECK(t.m.core.fault && !strcmp(t.m.core.fault, "travel_limit")); CHECK(!t.s.on());
+  }
+}
 int main() {
+  if (LAYER2 > 0) { printf("twoLayers\n"); boot(); findZero(); twoLayers(); printf(failed ? "%d CHECKS FAILED\n" : "all passed\n", failed); return failed != 0; }
 #define RUN(f) printf("%s\n", #f); f()
   RUN(historyEvents); RUN(travelReserve); RUN(restartProtection); RUN(variableThermalLimit); RUN(boot); RUN(stuckEnable); RUN(lockedBuild); RUN(needsZero); RUN(findZero); RUN(rightWeight); RUN(reps); RUN(repTargetEndsSet); RUN(slamHomeEndsSet); RUN(letGo); RUN(stopEases); RUN(faultEases);
   RUN(boardHangs); RUN(busLost); RUN(emergencyStop); RUN(driveFault); RUN(phoneLost); RUN(heavierNeedsPull); RUN(rowing); RUN(otherDirection); RUN(busRate);

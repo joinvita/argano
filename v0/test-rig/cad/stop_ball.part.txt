@@ -1,0 +1,12 @@
+partdown 3
+part "Stop ball" {
+  material "Nitrile rubber" (density: 1200 kg/m3, modulus: 10 MPa, yield: 10 MPa)
+  color "#e8622c"
+  bought
+  designation "Cable stop ball 28 mm, with steel core"
+  sketch half on xz { profile = path([0, -14 mm], arc([0, 14 mm], through: [14 mm, 0])) }
+  ball = revolve(half, axis: y)
+  sketch bore_plan on xy { bore = circle(d: 3.6 mm) }
+  bore = cut(bore_plan)
+  frame axis = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

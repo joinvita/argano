@@ -1,0 +1,15 @@
+partdown 3
+part "Servo motor 1 kW" {
+  material "1018 steel"
+  color "#2f353b"
+  bought
+  designation "StepperOnline A6-RS1000H2A1-M17 kit (motor, drive, cables; no brake)"
+  // Sizes from the maker's drawing A3563; it gives no mass, so 3 kg is a guess
+  mass 3 kg
+  sketch plan on yz(-213.5 mm) { outline = rect(80 mm, 80 mm, corner: 9 mm) }
+  body = extrude(plan, 107.9 mm)
+  // The sockets with their plugs, about 20 mm high. They face up, clear of the board
+  sketch plug_plan on xy(39 mm) { plugs = rect(32 mm, 34 mm, center: [-168 mm, 0], corner: 3 mm) + rect(28 mm, 20 mm, center: [-203 mm, 0], corner: 3 mm) }
+  plugs = extrude(plug_plan, 21 mm)
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

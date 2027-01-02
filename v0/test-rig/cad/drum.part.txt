@@ -1,0 +1,20 @@
+partdown 3
+part "Two-layer drum" {
+  material "6061-T6"
+  color "#d8dbde"
+  made by turn then mill
+  // Turned between 17.5 and 61.5 mm from the gearbox flange, which leaves 44 mm for the rope
+  sketch half on xz { profile = polygon([[12.5 mm, 0], [12.5 mm, 32 mm], [17.5 mm, 32 mm], [17.5 mm, 20.8 mm], [61.5 mm, 20.8 mm], [61.5 mm, 32 mm], [72 mm, 32 mm], [72 mm, 0]]) }
+  body = revolve(half, axis: x)
+  // Slides onto the gearbox shaft up to the web, 35 mm deep
+  bore = hole(body.left, at: [0, 0], d: 22.01 mm, depth: 35 mm)
+  sketch key_plan on body.left { keyway = rect(6 mm, 8 mm, center: [0, 9.8 mm]) }
+  keyway = cut(key_plan, depth: 35 mm)
+  bolt_hole = hole(body.right, at: [0, 0], d: 8.5 mm, counterbore_d: 22 mm, counterbore_depth: 14.5 mm)
+  // First layer lies in this groove, 0.8 mm deep. The second lies in the valleys of the first
+  groove = cut(along: helix(d: 43.2 mm, pitch: 3.3 mm, turns: 12, about: place(origin: [20.3 mm, 0, 0], z: [1, 0, 0], x: [0, 0, -1])), d: 3.2 mm)
+  // The rope's end knot sits in this recess
+  rope_hole = hole(body.right, at: [0, -21.5 mm], d: 3.8 mm, depth: 14 mm, counterbore_d: 10 mm, counterbore_depth: 6 mm)
+  frame axis = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+  frame bolt = place(origin: [57.5 mm, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
+}

@@ -91,6 +91,10 @@ struct Limits {
   bool commissioned=false;
   bool homingEnabled=false;
   float testingMaxForceLb=3, forceCalibrationScale=1;
+  // Two-layer drum (test rig): with the rope home, the first outerTurns turns to leave the drum lie on top, at outerRadiusM. Both 0 = one layer.
+  // radiusM is then the inner layer. Set force uses the radius the rope leaves from.
+  float outerRadiusM=0, outerTurns=0;
+  float largestRadiusM() const {return std::max(radiusM,outerRadiusM);}
   float radiusM=0, maxForceLb=0, maxTorqueNm=0, maxTravelM=0;
   float maxSpeedMps=0, minVoltage=0, maxVoltage=0, maxMotorC=0, maxFetC=0;
   float rampLbPerSecond=0;
@@ -128,6 +132,9 @@ struct Limits {
     const float values[]={radiusM,maxForceLb,maxTorqueNm,maxTravelM,maxSpeedMps,
       minVoltage,maxVoltage,maxMotorC,maxFetC,rampLbPerSecond,testingMaxForceLb,forceCalibrationScale};
     for (float v:values) if (!std::isfinite(v)||v<=0) return false;
+    if(outerRadiusM!=0||outerTurns!=0){
+      if(!std::isfinite(outerRadiusM)||!std::isfinite(outerTurns)||outerRadiusM<=radiusM||outerRadiusM>1.3f*radiusM||outerTurns<1||outerTurns>40)return false;
+    }
     return commissioned && (payoutSign==1||payoutSign==-1) && radiusM<.2f &&
       maxForceLb<=MAX_LB && maxTravelM<=3.1f && minVoltage<maxVoltage && maxVoltage<=410 && /* CHANGED: was <58 (battery); mains servo DC bus */
       hostTimeoutMs<=750 && hostTimeoutMs>=100 && feedbackTimeoutMs<=250 &&
@@ -137,11 +144,11 @@ struct Limits {
       softStartM>=.01f && softStartM<=.15f && travelUncalibratedM>=0 && travelUncalibratedM<=maxTravelM && insideZeroM>0 && insideZeroM<=.06f && quickLbPerSecond>=0 && quickLbPerSecond<=100 &&
       frictionShare>=0 && frictionShare<=.9f && (returnPullLb==0||(returnPullLb>=std::min(maxForceLb,testingMaxForceLb)&&
         returnPullLb<=1.2f*std::min(maxForceLb,testingMaxForceLb)+1e-3f&&((motorThermistor&&stopLoop)||returnPullLb<=UNFITTED_RETURN_LB)&&
-        returnPullLb*NEWTONS_PER_LB*radiusM*forceCalibrationScale<=maxTorqueNm)) &&
+        returnPullLb*NEWTONS_PER_LB*largestRadiusM()*forceCalibrationScale<=maxTorqueNm)) &&
       (letGoEndMps==0||(letGoStartMps>0&&letGoEndMps>letGoStartMps&&letGoEndMps<=maxSpeedMps)) &&
       (letGoMassKg==0||(letGoMassKg>=.5f&&letGoMassKg<=15&&quickLbPerSecond>0)) &&
       feedbackTimeoutMs>=10 && testingMaxForceLb<=MAX_LB && forceCalibrationScale>=.5f && forceCalibrationScale<=1.5f &&
-      std::min(maxForceLb,testingMaxForceLb)*NEWTONS_PER_LB*radiusM*forceCalibrationScale<=maxTorqueNm;
+      std::min(maxForceLb,testingMaxForceLb)*NEWTONS_PER_LB*largestRadiusM()*forceCalibrationScale<=maxTorqueNm;
   }
 };
 struct Feedback {
@@ -243,7 +250,7 @@ public:
   // After a boot the app gives back the friction it last saw measured; a measurement since the boot is never overwritten.
   bool giveFriction(float lb){
     if(limits.frictionShare<=0||homing||!std::isfinite(lb)||lb<0||lb>4)return false;
-    if(!frictionMeasured)frictionNm=std::min(homing::speed::FRICTION_MAX_NM,lb*limits.radiusM*NEWTONS_PER_LB);
+    if(!frictionMeasured)frictionNm=std::min(homing::speed::FRICTION_MAX_NM,lb*radiusNow()*NEWTONS_PER_LB);
     return true;
   }
   bool frictionMeasured=false;
@@ -266,8 +273,23 @@ public:
     ropeEndM=m;return true;
   }
   bool ropeEndNear() const {return referenced&&ropeEndM>0&&positionM>ropeEndM-Limits::END_WALL_M;}
-  float turnM() const {return PI2*limits.radiusM;}
-  float frictionLb() const {return limits.radiusM>0?frictionNm/(limits.radiusM*NEWTONS_PER_LB):0;}
+  // Turns paid out since the zero, and the rope that is out after them. On a two-layer drum the radius changes over one turn, where the rope climbs.
+  float turnsOut() const {return (feedback.turns-zeroTurns)*limits.payoutSign;}
+  float radiusAt(float out) const {
+    if(limits.outerTurns<=0)return limits.radiusM;
+    return limits.outerRadiusM+(limits.radiusM-limits.outerRadiusM)*std::max(0.f,std::min(1.f,out-limits.outerTurns+.5f));
+  }
+  float ropeOutM(float out) const {
+    if(limits.outerTurns<=0)return out*PI2*limits.radiusM;
+    const float in=out-limits.outerTurns+.5f,step=limits.radiusM-limits.outerRadiusM;
+    return PI2*(limits.outerRadiusM*out+(in<=0?0.f:in<1?step*in*in/2:step*(in-.5f)));
+  }
+  // Before a zero the layer is not known: the larger radius never reads a speed or a distance too low.
+  float radiusNow() const {return referenced?radiusAt(turnsOut()):limits.largestRadiusM();}
+  float pullRadiusM() const {return referenced?radiusNow():limits.radiusM;}   // unknown layer: never more force than asked
+  float turnM() const {return PI2*radiusNow();}
+  float feltMassKg() const {const float k=limits.radiusM/radiusNow();return limits.letGoMassKg*k*k;}
+  float frictionLb() const {return limits.radiusM>0?frictionNm/(radiusNow()*NEWTONS_PER_LB):0;}
   bool setFriction(float share,float perLb){
     if(!std::isfinite(share)||share<0||share>.9f||!std::isfinite(perLb)||perLb<0||perLb>.3f||limits.frictionShare<=0||homing)return false;
     frictionShare=share;frictionPerLb=perLb;return true;
@@ -324,10 +346,10 @@ public:
     if(feedback.voltage<limits.minVoltage||feedback.voltage>limits.maxVoltage)return "bus_voltage";
     if(feedback.fetC< -20||feedback.fetC>limits.maxFetC)return "temperature";
     if(limits.motorThermistor&&(feedback.motorC< -20||feedback.motorC>limits.maxMotorC))return "temperature";
-    const float speed=feedback.turnsPerSecond*PI2*limits.radiusM;
+    const float speed=feedback.turnsPerSecond*turnM();
     if(std::fabs(speed)>limits.maxSpeedMps)return "overspeed";
     if(referenced&&checkTravel) {
-      float pos=(feedback.turns-zeroTurns)*PI2*limits.radiusM*limits.payoutSign;
+      float pos=ropeOutM(turnsOut());
       if(pos<-limits.insideZeroM||pos>(ropeEndM>0?ropeEndM+Limits::END_PAST_M:limits.travelUncalibratedM>0?limits.travelUncalibratedM:limits.maxTravelM))return "travel_limit";
     }
     return nullptr;
@@ -343,8 +365,8 @@ public:
   // and time limits, and travel_limit if the cable later goes 10 mm inside the zero.
   bool beginHome(uint32_t now,bool stopClosed) {
     if(state!=State::Disarmed||!limits.homingEnabled||preflight(now,stopClosed,false)||
-       feedback.axisState!=1||std::fabs(feedback.turnsPerSecond*PI2*limits.radiusM)>(limits.homeByVelocity?limits.homeStartStillMps:homing::START_STILL_MPS))return false;
-    const float knownOut=referenced?(feedback.turns-zeroTurns)*PI2*limits.radiusM*limits.payoutSign:-1;
+       feedback.axisState!=1||std::fabs(feedback.turnsPerSecond*turnM())>(limits.homeByVelocity?limits.homeStartStillMps:homing::START_STILL_MPS))return false;
+    const float knownOut=referenced?ropeOutM(turnsOut()):-1;
     homeKnownM=knownOut>0?knownOut:0;
     referenced=false;homing=true;homeStartTurns=homeStillTurns=feedback.turns;homeRunningAt=0;
     homeNoTravel=false;pushedS=0;frictionSum=0;frictionCount=0;frictionSeenAt=feedback.torqueAt;frictionWindowTurns=feedback.turns;frictionWindowS=0;frictionSteady=false;
@@ -359,7 +381,7 @@ public:
     if(feedback.axisState!=1){trip("drive_not_idle");return false;}
     if(!configure(profile)){trip("profile_limits");return false;}
     // Reject start while cable is moving; never capture an arbitrary new zero here.
-    if(std::fabs(feedback.turnsPerSecond*PI2*limits.radiusM)>.02f){trip("moving_at_arm");return false;}
+    if(std::fabs(feedback.turnsPerSecond*turnM())>.02f){trip("moving_at_arm");return false;}
     heartbeat(now); armedAt=now; state=State::Arming;forceLb=0;levelLb=0;seenCount=0;
     letGo=false;letGoSum=letGoFree=letGoFastS=letGoMost=0;letGoIn=0;letGoOver=0;letGoSeenAt=feedback.encoderAt;motorLb=0;letGoBefore=0;
     lastEncoderAt=feedback.encoderAt;lastTurns=feedback.turns;return true;
@@ -372,8 +394,8 @@ public:
     state=State::Disarmed;fault=nullptr;forceLb=0;resetCounters();return true;
   }
   Output tick(uint32_t now,float dt,bool stopClosed,float externalForceN=-1) {
-    positionM=(feedback.turns-zeroTurns)*PI2*limits.radiusM*limits.payoutSign;
-    velocityMps=feedback.turnsPerSecond*PI2*limits.radiusM*limits.payoutSign;
+    positionM=ropeOutM(turnsOut());
+    velocityMps=feedback.turnsPerSecond*turnM()*limits.payoutSign;
     if(!active()){
       // A controller reboot/disconnect can reset its relative encoder origin.
       // Do not silently reuse the cable reference across loss of feedback.
@@ -386,7 +408,7 @@ public:
     if(!hostSeen||now-lastHost>limits.hostTimeoutMs){trip("host_timeout");return {};}
     if(const char* why=preflight(now,stopClosed)){trip(why);return {};}
     if(feedback.encoderAt!=lastEncoderAt) {
-      float span=std::fabs(feedback.turns-lastTurns)*PI2*limits.radiusM;
+      float span=std::fabs(feedback.turns-lastTurns)*turnM();
       float possible=limits.maxSpeedMps*float(feedback.encoderAt-lastEncoderAt)/1000.f+.01f;
       if(span>possible){trip("encoder_jump");return {};}
       lastEncoderAt=feedback.encoderAt;lastTurns=feedback.turns;
@@ -402,25 +424,25 @@ public:
     if(homing){
       // Inherited checks above already fault on stop loop, stale feedback, drive faults,
       // host heartbeat, voltage, temperature, encoder jumps and the commissioned speed.
-      const float travel=-(feedback.turns-homeStartTurns)*PI2*limits.radiusM*limits.payoutSign;
+      const float travel=-(feedback.turns-homeStartTurns)*turnM()*limits.payoutSign;
       homeTravelM=std::max(homeTravelM,travel);
       if(limits.homeByVelocity){
         // The drive reels in at homeSpeedMps and holds that speed against the friction itself, with no more than the read-back torque limit.
         if(!homeRunningAt)homeRunningAt=now;
         const uint32_t ran=now-homeRunningAt;
-        const float mostM=std::max(std::min(homing::speed::MAX_TRAVEL_M,limits.maxTravelM),homeKnownM>0?homeKnownM+homing::speed::KNOWN_EXTRA_M:0.f);
+        const float mostM=std::max(std::min(homing::speed::MAX_TRAVEL_M,limits.maxTravelM)*limits.largestRadiusM()/limits.radiusM,homeKnownM>0?homeKnownM+homing::speed::KNOWN_EXTRA_M:0.f);
         const uint32_t mostMs=homing::speed::TIME_LIMIT_MS+uint32_t(homeKnownM/homing::speed::FAR_MPS*1500.f);
         if(ran>mostMs){trip("home_timeout");return {};}
         if(homeTravelM>mostM){trip("home_travel_limit");return {};}
         if(travel<-homing::speed::WRONG_WAY_M){trip("home_wrong_direction");return {};}
         if(std::fabs(velocityMps)>homing::speed::MAX_SPEED_MPS){trip("home_overspeed");return {};}
         if(ran>homing::speed::FIRST_MOTION_MS&&homeTravelM<homing::MIN_TRAVEL_M){trip("home_no_motion");return {};}
-        if(std::fabs(feedback.turns-homeStillTurns)*PI2*limits.radiusM>homing::speed::STILL_M){homeStillTurns=feedback.turns;homeStillS=0;}
+        if(std::fabs(feedback.turns-homeStillTurns)*turnM()>homing::speed::STILL_M){homeStillTurns=feedback.turns;homeStillS=0;}
         else homeStillS+=dt;
         // Steady = the last 0.15 s went at about the asked speed (read from position, the speed reading jitters).
         frictionWindowS+=dt;
         if(frictionWindowS>=homing::speed::FRICTION_MOVING_S){
-          const float went=-(feedback.turns-frictionWindowTurns)*PI2*limits.radiusM*limits.payoutSign/frictionWindowS;
+          const float went=-(feedback.turns-frictionWindowTurns)*turnM()*limits.payoutSign/frictionWindowS;
           frictionSteady=went>.6f*limits.homeSpeedMps&&went<1.5f*limits.homeSpeedMps;
           frictionWindowTurns=feedback.turns;frictionWindowS=0;
         }
@@ -441,7 +463,7 @@ public:
         forceLb=homeForceLb();       // the most it can be, not a reading
         Output o;o.requestIdle=false;o.velocity=true;
         const bool far=homeKnownM-travel>homing::speed::NEAR_M;
-        o.velTurns=-limits.payoutSign*(far?homing::speed::FAR_MPS:limits.homeSpeedMps)/(PI2*limits.radiusM)*std::min(1.f,float(ran)/homing::speed::RAMP_MS);
+        o.velTurns=-limits.payoutSign*(far?homing::speed::FAR_MPS:limits.homeSpeedMps)/turnM()*std::min(1.f,float(ran)/homing::speed::RAMP_MS);
         return o;
       }
       if(now-homeStartedAt>homing::TIME_LIMIT_MS){trip("home_timeout");return {};}
@@ -461,7 +483,7 @@ public:
       if(now-homeStartedAt>homing::FIRST_MOTION_MS&&homeTravelM<homing::MIN_TRAVEL_M){trip("home_no_motion");return {};}
       const float target=velocityMps<=-homing::EASE_OFF_MPS?0.f:homeForceLb();
       forceLb=std::min(target,forceLb+homing::RISE_LB_PER_S*dt);
-      const float torque=-limits.payoutSign*forceLb*NEWTONS_PER_LB*limits.radiusM*limits.forceCalibrationScale;
+      const float torque=-limits.payoutSign*forceLb*NEWTONS_PER_LB*pullRadiusM()*limits.forceCalibrationScale;
       if(!std::isfinite(torque)||std::fabs(torque)>limits.maxTorqueNm){trip("torque_limit");return {};}
       return {torque,false,false};
     }
@@ -516,7 +538,7 @@ public:
     if(positionM<=0)forceLb=0; // Ramp-down must never keep pulling against the stop.
     // Keep the normal slew during easing, then bound friction compensation too.
     motorLb=std::min(pullLb(externalForceN<0),std::max(thermalLb,forceLb));
-    float torque=-limits.payoutSign*motorLb*NEWTONS_PER_LB*limits.radiusM*limits.forceCalibrationScale;
+    float torque=-limits.payoutSign*motorLb*NEWTONS_PER_LB*pullRadiusM()*limits.forceCalibrationScale;
     if(!std::isfinite(torque)||std::fabs(torque)>limits.maxTorqueNm){trip("torque_limit");return {};}
     return {torque,false,false};
   }
@@ -526,7 +548,7 @@ private:
     const letgo::Level& l=letgo::LEVELS[letGoLevel-1];
     const float rub=frictionLb()>0?frictionLb():letgo::UNKNOWN_FRICTION_LB,in=-velocityMps;
     const bool pulls=motorLb>letgo::LEAST_PULL_LB;
-    letGoFree+=std::max(l.floorMps2,(motorLb+(in>0?-rub:rub))*NEWTONS_PER_LB/limits.letGoMassKg)*dt;
+    letGoFree+=std::max(l.floorMps2,(motorLb+(in>0?-rub:rub))*NEWTONS_PER_LB/feltMassKg())*dt;
     letGoFastS=levelLb>letgo::LEAST_PULL_LB&&in>=l.fastMps?letGoFastS+dt:0;
     const float before=letGoBefore;letGoBefore=positionM;
     const char* why=nullptr;
@@ -558,7 +580,7 @@ private:
     forceLb=std::min(want,forceLb+letgo::RETRACT_UP_LB_PER_S*dt);
     brakeLb=std::min(letgo::BRAKE_LB,forceLimitLb())*std::max(0.f,std::min(1.f,(in-letgo::RETRACT_MPS-letgo::BRAKE_FROM_MPS)/letgo::BRAKE_FULL_MPS));
     if(brakeLb>0)forceLb=0;
-    const float torque=-limits.payoutSign*(forceLb-brakeLb)*NEWTONS_PER_LB*limits.radiusM*limits.forceCalibrationScale;
+    const float torque=-limits.payoutSign*(forceLb-brakeLb)*NEWTONS_PER_LB*pullRadiusM()*limits.forceCalibrationScale;
     if(!std::isfinite(torque)||std::fabs(torque)>limits.maxTorqueNm){trip("torque_limit");return {};}
     Output o;o.torqueNm=torque;o.requestIdle=false;return o;
   }
@@ -587,7 +609,7 @@ private:
       const int i=(seenNext+2*friction::KEEP-1-back)%friction::KEEP;
       const uint32_t ms=seenAt[last]-seenAt[i];
       if(ms>=friction::LOOK_BACK_MS||back==seenCount-1)
-        return ms>0&&ms<200?(seenTurns[last]-seenTurns[i])*PI2*limits.radiusM*limits.payoutSign*1000.f/float(ms):0;
+        return ms>0&&ms<200?(seenTurns[last]-seenTurns[i])*turnM()*limits.payoutSign*1000.f/float(ms):0;
     }
     return 0;
   }

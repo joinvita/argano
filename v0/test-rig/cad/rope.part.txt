@@ -1,0 +1,11 @@
+partdown 3
+part "Rope, straight run" {
+  material "UHMWPE" (density: 970 kg/m3, modulus: 50 GPa, yield: 1500 MPa)
+  color "#2f7fe0"
+  bought
+  designation "Dyneema (UHMWPE) 12-strand, 3 mm x 6 m, breaking load 10 kN or more"
+  // rough: only the straight run is drawn
+  sketch plan on xz { rope = circle(d: 2.9 mm, center: [39.5 mm, 23 mm]) }
+  rope = extrude(plan, 426 mm)
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,23 @@
+partdown 3
+part "Drum guard" {
+  material "PETG"
+  color "#e8622c"
+  made by print(walls: 3, infill: 25)
+  or made by laser, material "Polycarbonate"
+  // Keeps fingers out. It holds no load
+  sketch outer_plan on xy(-55 mm) { outline = rect(66 mm, 88 mm, center: [45 mm, 0], corner: 2 mm) }
+  box = extrude(outer_plan, 97 mm)
+  sketch inner_plan on xy(39 mm) { space = rect(73 mm, 82 mm, center: [38.5 mm, 0]) }
+  inside = cut(inner_plan, depth: 95 mm)
+  // The rope's slot, 8 mm high
+  sketch slot_plan on xz(44 mm) { slot = rect(46 mm, 8 mm, center: [39.5 mm, 22.5 mm]) }
+  rope_slot = cut(slot_plan, depth: 4 mm)
+  // Clears the round inside corner of the bracket
+  sketch corner_plan on xz { corner = rect(20 mm, 20 mm, center: [13.5 mm, -51.5 mm]) - circle(r: 12 mm, center: [23 mm, -42 mm]) }
+  corner_cut = cut(corner_plan, depth: 100 mm, both: true)
+  sketch tab_plan on xy(-55 mm) { tab = rect(20 mm, 66 mm, center: [87 mm, 0], corner: 3 mm) }
+  tab = extrude(tab_plan, 4 mm)
+  tab_holes = hole(tab.top, at: [[88 mm, -25 mm], [88 mm, 25 mm]], d: 4.5 mm)
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame seats = axis(tab_holes, at: tab.top)
+}

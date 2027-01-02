@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420mm" height="297mm" viewBox="0 0 1260 891">
+<defs><pattern id="h" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0,0V7" stroke="#9cabb6"/></pattern></defs>
+<rect width="1260" height="891" fill="white"/><g font-family="Arial, sans-serif" fill="#142d41">
+<rect x="25" y="25" width="1210" height="841" stroke="#142d41" stroke-width="2" fill="none"/>
+<text x="54" y="62" font-size="17" letter-spacing="2">ARGANO  /  5 KG TEST RIG  /  02</text><text x="54" y="104" font-size="32" font-weight="bold">Gearbox bracket</text>
+<text x="1205" y="62" text-anchor="end" font-size="17" fill="#aa4415" font-weight="bold">NEVER BUILT. FOR THE 5 KG RIG ONLY</text>
+<text x="1205" y="100" text-anchor="end" font-size="19">S235JR equal angle EN 10056, 120 × 120 × 10  ·  1 off</text><path d="M25,122H1235M25,722H1235" stroke="#142d41"/><text x="54" y="150" font-size="15" fill="#526475">FROM THE GEARBOX SIDE</text>
+<path d="M59.0,620.0L521.0,620.0L521.0,224.0L59.0,224.0Z" fill="none" stroke="#142d41" stroke-width="1.8"/>
+<circle cx="290.0" cy="405.5" r="132.2" fill="none" stroke="#142d41" stroke-width="1.6"/>
+<path d="M149.6,405.5L430.4,405.5" stroke="#8a97a3" stroke-dasharray="12 3 3 3" fill="none"/>
+<path d="M290.0,545.9L290.0,265.1" stroke="#8a97a3" stroke-dasharray="12 3 3 3" fill="none"/>
+<path d="M45.8,405.5L534.2,405.5" stroke="#8a97a3" stroke-dasharray="12 3 3 3" fill="none"/>
+<circle cx="173.3" cy="522.2" r="9.9" fill="none" stroke="#142d41" stroke-width="1.6"/>
+<path d="M155.2,522.2L191.5,522.2" stroke="#8a97a3" stroke-dasharray="12 3 3 3" fill="none"/>
+<path d="M173.3,540.3L173.3,504.0" stroke="#8a97a3" stroke-dasharray="12 3 3 3" fill="none"/>
+<circle cx="173.3" cy="288.8" r="9.9" fill="none" stroke="#142d41" stroke-width="1.6"/>
+<path d="M155.2,288.8L191.5,288.8" stroke="#8a97a3" stroke-dasharray="12 3 3 3" fill="none"/>
+<path d="M173.3,307.0L173.3,270.7" stroke="#8a97a3" stroke-dasharray="12 3 3 3" fill="none"/>
+<circle cx="406.7" cy="522.2" r="9.9" fill="none" stroke="#142d41" stroke-width="1.6"/>
+<path d="M388.5,522.2L424.8,522.2" stroke="#8a97a3" stroke-dasharray="12 3 3 3" fill="none"/>
+<path d="M406.7,540.3L406.7,504.0" stroke="#8a97a3" stroke-dasharray="12 3 3 3" fill="none"/>
+<circle cx="406.7" cy="288.8" r="9.9" fill="none" stroke="#142d41" stroke-width="1.6"/>
+<path d="M388.5,288.8L424.8,288.8" stroke="#8a97a3" stroke-dasharray="12 3 3 3" fill="none"/>
+<path d="M406.7,307.0L406.7,270.7" stroke="#8a97a3" stroke-dasharray="12 3 3 3" fill="none"/>
+<path d="M59.0,690H521.0M54.0,695l10,-10M516.0,695l10,-10M59.0,681v18M521.0,681v18" stroke="#147864" fill="none"/><text x="290.0" y="683" text-anchor="middle" fill="#147864" font-size="15">140</text>
+<path d="M173.3,655H406.7M168.3,660l10,-10M401.7,660l10,-10M173.3,646v18M406.7,646v18" stroke="#147864" fill="none"/><text x="290.0" y="648" text-anchor="middle" fill="#147864" font-size="15">70.7</text>
+<path d="M50,620.0V405.5M45,625.0l10,-10M45,410.5l10,-10M41,620.0h18M41,405.5h18" stroke="#147864" fill="none"/><text transform="translate(43,512.8) rotate(-90)" text-anchor="middle" fill="#147864" font-size="15">65 ±0.1</text>
+<path d="M383.4,312.1L560,200" stroke="#147864" fill="none"/><circle cx="383.4" cy="312.1" r="2.5" fill="#147864"/>
+<text x="565" y="205" text-anchor="start" fill="#147864" font-size="15">Ø80.1 +0.05/0 through</text>
+<path d="M413.8,286.7L560,165" stroke="#147864" fill="none"/><circle cx="413.8" cy="286.7" r="2.5" fill="#147864"/>
+<text x="565" y="170" text-anchor="start" fill="#147864" font-size="15">4 × M6 through, on Ø100 at 45°</text>
+<path d="M570.0,620.0L834.0,620.0L834.0,598.0L620.6,598.0L613.2,597.0L606.3,594.2L600.4,589.6L595.8,583.7L593.0,576.8L592.0,569.4L592.0,356.0L570.0,356.0Z" fill="url(#h)" stroke="#142d41" stroke-width="1.8"/>
+<path d="M570.0,655H834.0M565.0,660l10,-10M829.0,660l10,-10M570.0,646v18M834.0,646v18" stroke="#147864" fill="none"/><text x="702.0" y="648" text-anchor="middle" fill="#147864" font-size="15">120</text>
+<path d="M850,620.0V356.0M845,625.0l10,-10M845,361.0l10,-10M841,620.0h18M841,356.0h18" stroke="#147864" fill="none"/><text transform="translate(843,488.0) rotate(-90)" text-anchor="middle" fill="#147864" font-size="15">120</text>
+<path d="M570.0,690H592.0M565.0,695l10,-10M587.0,695l10,-10M570.0,681v18M592.0,681v18" stroke="#147864" fill="none"/><text x="581.0" y="683" text-anchor="middle" fill="#147864" font-size="15">10</text>
+<text x="600" y="340" font-size="15" fill="#526475">SECTION OF THE BAR</text>
+<text x="880" y="232" font-size="15" fill="#526475">THE FOOT, FROM ABOVE  (upright on the left)</text>
+<path d="M880.0,635.0L1180.0,635.0L1180.0,285.0L880.0,285.0Z" fill="none" stroke="#142d41" stroke-width="1.8"/>
+<path d="M880.0,635.0L905.0,635.0L905.0,285.0L880.0,285.0Z" fill="url(#h)" stroke="#142d41" stroke-width="1.8"/>
+<circle cx="967.5" cy="602.5" r="13.1" fill="none" stroke="#142d41" stroke-width="1.6"/>
+<path d="M948.1,602.5L986.9,602.5" stroke="#8a97a3" stroke-dasharray="12 3 3 3" fill="none"/>
+<path d="M967.5,621.9L967.5,583.1" stroke="#8a97a3" stroke-dasharray="12 3 3 3" fill="none"/>
+<circle cx="967.5" cy="317.5" r="13.1" fill="none" stroke="#142d41" stroke-width="1.6"/>
+<path d="M948.1,317.5L986.9,317.5" stroke="#8a97a3" stroke-dasharray="12 3 3 3" fill="none"/>
+<path d="M967.5,336.9L967.5,298.1" stroke="#8a97a3" stroke-dasharray="12 3 3 3" fill="none"/>
+<circle cx="1135.0" cy="602.5" r="13.1" fill="none" stroke="#142d41" stroke-width="1.6"/>
+<path d="M1115.6,602.5L1154.4,602.5" stroke="#8a97a3" stroke-dasharray="12 3 3 3" fill="none"/>
+<path d="M1135.0,621.9L1135.0,583.1" stroke="#8a97a3" stroke-dasharray="12 3 3 3" fill="none"/>
+<circle cx="1135.0" cy="317.5" r="13.1" fill="none" stroke="#142d41" stroke-width="1.6"/>
+<path d="M1115.6,317.5L1154.4,317.5" stroke="#8a97a3" stroke-dasharray="12 3 3 3" fill="none"/>
+<path d="M1135.0,336.9L1135.0,298.1" stroke="#8a97a3" stroke-dasharray="12 3 3 3" fill="none"/>
+<circle cx="1100.0" cy="522.5" r="5.0" fill="none" stroke="#142d41" stroke-width="1.6"/>
+<path d="M1088.8,522.5L1111.2,522.5" stroke="#8a97a3" stroke-dasharray="12 3 3 3" fill="none"/>
+<path d="M1100.0,533.8L1100.0,511.2" stroke="#8a97a3" stroke-dasharray="12 3 3 3" fill="none"/>
+<circle cx="1100.0" cy="397.5" r="5.0" fill="none" stroke="#142d41" stroke-width="1.6"/>
+<path d="M1088.8,397.5L1111.2,397.5" stroke="#8a97a3" stroke-dasharray="12 3 3 3" fill="none"/>
+<path d="M1100.0,408.8L1100.0,386.2" stroke="#8a97a3" stroke-dasharray="12 3 3 3" fill="none"/>
+<path d="M880.0,660H967.5M875.0,665l10,-10M962.5,665l10,-10M880.0,651v18M967.5,651v18" stroke="#147864" fill="none"/><text x="923.8" y="653" text-anchor="middle" fill="#147864" font-size="15">35</text>
+<path d="M967.5,660H1135.0M962.5,665l10,-10M1130.0,665l10,-10M967.5,651v18M1135.0,651v18" stroke="#147864" fill="none"/><text x="1051.2" y="653" text-anchor="middle" fill="#147864" font-size="15">67</text>
+<path d="M880.0,690H1100.0M875.0,695l10,-10M1095.0,695l10,-10M880.0,681v18M1100.0,681v18" stroke="#147864" fill="none"/><text x="990.0" y="683" text-anchor="middle" fill="#147864" font-size="15">88</text>
+<path d="M1205,602.5V317.5M1200,607.5l10,-10M1200,322.5l10,-10M1196,602.5h18M1196,317.5h18" stroke="#147864" fill="none"/><text transform="translate(1198,460.0) rotate(-90)" text-anchor="middle" fill="#147864" font-size="15">114</text>
+<path d="M1060,522.5V397.5M1055,527.5l10,-10M1055,402.5l10,-10M1051,522.5h18M1051,397.5h18" stroke="#147864" fill="none"/><text transform="translate(1053,460.0) rotate(-90)" text-anchor="middle" fill="#147864" font-size="15">50</text>
+<path d="M967.5,310.0L905,262" stroke="#147864" fill="none"/><circle cx="967.5" cy="310.0" r="2.5" fill="#147864"/>
+<text x="910" y="267" text-anchor="start" fill="#147864" font-size="15">4 × Ø10.5</text>
+<path d="M1100.0,397.5L1130,262" stroke="#147864" fill="none"/><circle cx="1100.0" cy="397.5" r="2.5" fill="#147864"/>
+<text x="1135" y="267" text-anchor="start" fill="#147864" font-size="15">2 × M4</text><text x="54" y="750" font-size="14">Cut 140 long from the same bar as the exit bracket: buy 260 or more.</text><text x="54" y="776" font-size="14">The pilot hole centres the gearbox (Ø80 −0.010/−0.029). It should slide in by hand.</text><text x="54" y="802" font-size="14">Measure your gearbox&#x27;s pilot and bolt circle before drilling.</text><text x="54" y="828" font-size="14">Pilot hole square to the upright&#x27;s outside face within 0.1. That face must be flat and free of scale.</text><text x="694" y="750" font-size="14">Use 10 thick only: 12 thick would leave just 0.5 to the drum.</text><text x="694" y="776" font-size="14">No paint on the gearbox face, nor at the earth wire&#x27;s M10 screw.</text><text x="54" y="856" font-size="13" fill="#526475">mm. Untoleranced sizes ISO 2768-m. Break all edges 0.3. STEP: parts/gearbox_bracket.step. CERN-OHL-S-2.0, github.com/joinvita/argano</text></g></svg>

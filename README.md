@@ -23,6 +23,7 @@ is controlled from its own touch screen or a phone. *Argano* is Italian for winc
 | First power-up | [v0/COMMISSIONING.md](v0/COMMISSIONING.md): in stages, from locked to 100 kg |
 | Full 3D model | [argano_full_assembly.step](v0/assembly/argano_full_assembly.step): opens in most CAD programs |
 | Preliminary drawings | [14 workshop review sheets and drive cabinet layout](v0/preliminary/) |
+| Cheaper first step | [5 kg test rig](v0/test-rig/): the real motor and electronics on a board, to try the feel and a two-layer drum |
 | Metal parts | [v0/made-parts/](v0/made-parts/): a STEP of each, with materials and proposed fits |
 | Printed covers | [v0/printed-parts/](v0/printed-parts/): STL and STEP, and [ready print plates](v0/print-plates/) (3MF) |
 | Firmware | [v0/firmware/](v0/firmware/): for the ESP32-S3, with the phone page and tests |

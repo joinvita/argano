@@ -16,12 +16,20 @@
 #ifndef ROPE_TRAVEL_MM
 #define ROPE_TRAVEL_MM 2350
 #endif
+// Only for the 5 kg test rig (v0/test-rig): how many turns lie in the SECOND layer with the rope home, such as 9.5. 0 = the machine's one-layer drum.
+#ifndef SECOND_LAYER_TURNS
+#define SECOND_LAYER_TURNS 0
+#endif
+static_assert(SECOND_LAYER_TURNS == 0 || (SECOND_LAYER_TURNS >= 1 && SECOND_LAYER_TURNS <= 11), "The rig's second layer holds 1 to 11 turns");
+static_assert(SECOND_LAYER_TURNS == 0 || COMMISSIONING_STAGE <= 1, "The two-layer drum is for the 5 kg stage only");
 static_assert(COMMISSIONING_STAGE >= 0 && COMMISSIONING_STAGE <= 4, "Unknown commissioning stage");
 static_assert(ROPE_TRAVEL_MM >= 800 && ROPE_TRAVEL_MM <= 2350, "v0 travel must be 800..2350 mm");
 namespace config {
 // Mechanics
 constexpr float GEAR_RATIO     = 5.0f;     // in-line planetary gearbox
 constexpr float DRUM_RADIUS_M  = 0.0215f;  // bottom of the groove (20 mm) + half of a 3 mm rope, SINGLE LAYER
+constexpr float SECOND_RADIUS_M = 0.0240f; // the second layer, lying in the valleys of a first one wound at 3.3 mm pitch
+constexpr float LARGEST_RADIUS_M = SECOND_LAYER_TURNS > 0 ? SECOND_RADIUS_M : DRUM_RADIUS_M;
 constexpr float MAX_TRAVEL_M   = ROPE_TRAVEL_MM / 1000.f;
 // A6M80-1000H2A1-M17 (drive manual, motor data table)
 constexpr float MOTOR_RATED_NM = 3.18f;
@@ -51,11 +59,12 @@ inline kinetiq::Limits limits(bool motorTempFitted = MOTOR_TEMP_FITTED) {
   l.homingEnabled = true;
   l.payoutSign = PAYOUT_SIGN;
   l.radiusM = DRUM_RADIUS_M;
+  if (SECOND_LAYER_TURNS > 0) { l.outerRadiusM = SECOND_RADIUS_M; l.outerTurns = float(SECOND_LAYER_TURNS); }
   l.maxForceLb = l.testingMaxForceLb = kg * KG_TO_LB;
   if (!motorTempFitted) l.maxForceLb = std::min(l.maxForceLb, kinetiq::Limits::UNFITTED_MAX_LB);
   l.motorThermistor = motorTempFitted;
   l.stopLoop = true;
-  l.maxTorqueNm = l.maxForceLb * kinetiq::NEWTONS_PER_LB * DRUM_RADIUS_M * 1.06f;
+  l.maxTorqueNm = l.maxForceLb * kinetiq::NEWTONS_PER_LB * LARGEST_RADIUS_M * 1.06f;
   l.maxTravelM = MAX_TRAVEL_M;
   l.maxSpeedMps = MAX_ROPE_MPS;
   l.minVoltage = 250; l.maxVoltage = 400;  // 230 V AC rectified is about 325 V. Check yours while lowering a load.

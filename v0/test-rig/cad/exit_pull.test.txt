@@ -1,0 +1,49 @@
+{
+ "title": "Exit, 50 kg jerk sideways",
+ "format": "5.163",
+ "target": 1.5,
+ "body": "exit_bracket",
+ "inputs": [
+  "50 kg * gravity"
+ ],
+ "partMaterial": "S235JR",
+ "madeFor": {
+  "loads": "source=dn7ohrl2166136261;axis=z;parts=14ecz,1,1 232r6,1,0 2exv5,1,0 5ft18,1,0 97hpn,1,0 ac20g,1,0 by65e,15,4 gldr2,1,1 kg11u,1,1 m6emm,1,0 nwgds,1,1;14ecz:contact=-50,50,-24,24 -120,0,-16,0 0,120,64,112;by65e:contact=-50,50,-40,-21.5,14.5,24,-24,-14.5,21.5,40 -120,0,-63,-63,-20,-20,-47,-47,-4,-4 0,120,0,0,84.5,84.5,20,20,91.5,91.5;gldr2:contact=-50,50,-14,14 -120,0,-39.9,-12.1 0,120,74,102;kg11u:contact=-50,50,-50,50 -120,0,-120,0 0,120,0,0;nwgds:contact=-50,50,-1.5,1.5 -120,0,-26,0 0,120,86.5,89.5;by65e:material=304 stainless;kg11u:material=Birch plywood;50 kg * gravity @  @ ((50000*9806.65)/1000000)=490.3325;14ecz:layout=2300,0,0,-8,88,100,120,120;#=s2bao",
+  "touches": "0=1;0:by65e=1;1=1;1:kg11u=1;2=1;2:14ecz=1",
+  "strength": "formed=;settings=1o5yncp;layers=;figures=3228409376;yield=235",
+  "answer": "source=dn7ohrl2166136261;axis=z;solid=244828952;strength=2506472245;up=[0,0,1];asked=148124276;seconds=3",
+  "edges": "eos8ps=x 0~0 -12.05~12.05 middle min:-12.05 max:12.05,y -16~-16 -10~0 near min:-10 min:-10,z 88~88 75.95~100.05 middle min:75.95 max:100.05"
+ },
+ "partBox": [
+  [-50,-120,0],
+  [50,0,120]
+ ],
+ "partUp": [0,0,1],
+ "down": [0,0,-1],
+ "clamps": [
+  {
+   "name": "Foot bolts",
+   "faces": [
+    "foot_bolts hole [0,0,-1] from [-37.25,-60.25,0] to [-26.75,-49.75,10] 0t7z-m3x4-299-wuki-@a2b2",
+    "foot_bolts hole [0,0,-1] from [26.75,-60.25,0] to [37.25,-49.75,10] 0t7z-s0yb-299-ioex-@f6g5"
+   ]
+  },
+  {
+   "name": "Board",
+   "faces": [
+    "bar flat [0,0,-1] from [-50,-120,0] to [50,0,0] 0t7z-lpm3-99-@8e44"
+   ],
+   "rests": true
+  }
+ ],
+ "forces": [
+  {
+   "name": "Rope on the bush",
+   "faces": [
+    "bush_hole hole [0,1,0] from [-12.05,-10,75.95] to [12.05,0,100.05] 0t7z-lpm3-130-@yg25"
+   ],
+   "through": [0,"-16 mm","88 mm"],
+   "force": ["490 N","-490 N",0]
+  }
+ ]
+}

@@ -20,8 +20,9 @@ public:
 
   A6Drive(SerialPort& p, kinetiq::Feedback& f, const kinetiq::Limits& l) : bus(p), fb(f), lim(l) {}
 
-  static uint16_t ropeRpm(float mps) {
-    return uint16_t(std::lround(mps / (kinetiq::PI2 * config::DRUM_RADIUS_M) * 60 * config::GEAR_RATIO));
+  // On a two-layer drum the reel-in limits use the larger radius, so the inner layer only ever reels in slower than asked.
+  static uint16_t ropeRpm(float mps, float radiusM = config::LARGEST_RADIUS_M) {
+    return uint16_t(std::lround(mps / (kinetiq::PI2 * radiusM) * 60 * config::GEAR_RATIO));
   }
   static float permille(float drumNm) { return drumNm / config::GEAR_RATIO / config::MOTOR_RATED_NM * 1000; }
 
@@ -77,7 +78,7 @@ private:
   Setting setting(int i) const {
     const bool reelPositive = lim.payoutSign < 0;
     const uint16_t pull = uint16_t(std::min(3500.f, std::ceil(permille(lim.maxTorqueNm)))), push = config::PAYOUT_TORQUE_PERMILLE;
-    const uint16_t fast = uint16_t(ropeRpm(config::MAX_ROPE_MPS) + 200), reel = ropeRpm(config::REEL_IN_MPS);
+    const uint16_t fast = uint16_t(ropeRpm(config::MAX_ROPE_MPS, config::DRUM_RADIUS_M) + 200), reel = ropeRpm(config::REEL_IN_MPS);
     const Setting all[SETTINGS] = {
       {0x0411, 0},                            // DI5 logic "normally open": an unwired DI5 is OFF. Undoes the software-enable trick.
       {0x0A05, 0},                            // from here on, nothing is written to flash
@@ -90,7 +91,7 @@ private:
       {0x0347, reelPositive ? reel : fast},   // speed limits in torque mode
       {0x0348, reelPositive ? fast : reel},
       {0x0500, 0},                            // S-ON off = coast. Nothing holds or drives the rope.
-      {0x0603, uint16_t(ropeRpm(config::MAX_ROPE_MPS) + 600)},   // the drive's own overspeed trip
+      {0x0603, uint16_t(ropeRpm(config::MAX_ROPE_MPS, config::DRUM_RADIUS_M) + 600)},   // the drive's own overspeed trip
       {0x0010, 1}, {0x0011, config::BRAKE_WATTS}, {0x0012, config::BRAKE_OHMS},   // external brake resistor: see v0/WIRING.md
       {0x0620, 0},                            // "out of control" trip off: a hand pulling the motor backwards is normal here
     };

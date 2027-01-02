@@ -1,0 +1,19 @@
+partdown 3
+part "Gearbox bracket" {
+  material "S235JR" (density: 7850 kg/m3, modulus: 210 GPa, yield: 235 MPa)
+  color "#7d8790"
+  made by machine
+  // Cut from hot-rolled equal angle EN 10056, 120 x 120 x 10 mm
+  param long = 140 mm in 120..160 mm "Length cut off the bar"
+  param axis_h = 65 mm in 62..70 mm "Shaft height above the board"
+  sketch angle on xz { profile = path([0, -axis_h], line([120 mm, -axis_h]), line([120 mm, 10 mm - axis_h]), line([23 mm, 10 mm - axis_h]), arc([10 mm, 23 mm - axis_h], radius: 13 mm, way: cw), line([10 mm, 120 mm - axis_h]), line([0, 120 mm - axis_h])) }
+  bar = extrude(angle, long, both: true)
+  // The gearbox's 80 mm pilot centres itself here
+  pilot = hole(bar.left, at: [0, 0], d: 80.1 mm)
+  // M6 x 20 screws come from the gearbox side
+  gearbox_bolts = hole(bar.left, at: ring(center: [0, 0], d: 100 mm, count: 4, start: 45 deg), thread: "M6")
+  foot_bolts = hole(bar.near([60 mm, 0, 10 mm - axis_h]), at: [[35 mm, -57 mm], [35 mm, 57 mm], [102 mm, -57 mm], [102 mm, 57 mm]], d: 10.5 mm)
+  guard_holes = hole(bar.near([60 mm, 0, 10 mm - axis_h]), at: [[88 mm, -25 mm], [88 mm, 25 mm]], thread: "M4")
+  frame foot_seats = axis(foot_bolts, at: bar.near([60 mm, 0, 10 mm - axis_h]))
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

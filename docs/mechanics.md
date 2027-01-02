@@ -141,6 +141,7 @@ Other sizes: `python3 tools/sizing.py --ratio 4`. Change `GEAR_RATIO` and `DRUM_
 1. **The servo kit is the bargain.** About €165 buys the motor, drive, encoder and cables.
 2. **The gearbox makes it a 100 kg machine.** For about €115 it multiplies the force by five, and it keeps the body slim because motor, gearbox and drum share one line.
 3. **The drum moves, and the rope exit stays put.** The rope's own groove is the screw, which saves a second one, a carriage and its drive.
+   The [5 kg test rig](../v0/test-rig/) tries a simpler drum with two rope layers, fixed to the gearbox. If it winds well close to the exit, the nut, its bracket and the long shaft could go.
 4. **Left out to save money:** battery, charger, Raspberry Pi and a second motor.
 
 The machined metal is now the largest cost. A lathe and a mill would cut most of it.

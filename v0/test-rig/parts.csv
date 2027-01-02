@@ -1,0 +1,15 @@
+Group,Part,Qty,EUR,Price basis,Reused in the machine
+Drive,StepperOnline A6-RS1000H2A1-M17 kit (1 kW; motor + drive + cables),1,165,as in ../bom.csv,yes
+Drive,Gearbox StepperOnline AEP90-G5-D19 (5:1),1,115,as in ../bom.csv,yes
+Control,ESP32-S3-DevKitC-1; RS485 module; RJ45 cable; CN1 plug; enable pump parts,1,38,as in ../bom.csv,yes
+Safety,2 emergency stops; lockable mains switch; breaker; RCD; EMI filter; earthed enclosure,1,104,as in ../bom.csv,yes
+Rope,Dyneema/UHMWPE 12-strand 3 mm x 6 m; breaking load 10 kN or more,1,17,estimate,yes
+Rope,Handle; carabiner; rubber stop ball 28 mm with 4 mm hole,1,30,as in ../bom.csv,yes
+Rig,Steel angle EN 10056 S235 120 x 120 x 10 mm; 260 mm or more,1,20,estimate,no
+Rig,Drilling and boring both brackets at a local workshop,1,60,estimate; get a quote,no
+Rig,Two-layer drum; aluminium; turned with keyway,1,90,estimate; get a quote,only if the two-layer drum works
+Rig,Exit bush; POM-C; turned; 2 pieces,2,25,estimate; get a quote,no
+Rig,Birch plywood 400 x 1000 x 24 mm cut to size,1,20,estimate,no
+Rig,Drum guard; PETG; about 90 g; printed or from a print service,1,8,estimate,no
+Rig,Screws: 6 M10x35 8.8 with washers; 12 M10 tee nuts; 4 M6x20 8.8; 1 M8x25 8.8 with washer; 4 M4x12,1,12,estimate,some
+Rig,2 screw clamps for the bench; luggage scale to 50 kg,1,25,estimate; leave out what you have,no

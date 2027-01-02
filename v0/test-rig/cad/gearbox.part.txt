@@ -1,0 +1,20 @@
+partdown 3
+part "Gearbox 5:1" {
+  material "1018 steel"
+  color "#565d64"
+  bought
+  designation "StepperOnline AEP90-G5-D19 (5:1, 19 mm input)"
+  // From the maker's drawing A3416. The shape between the two flanges is simplified: it widens to 92 mm further back
+  mass 3.3 kg
+  sketch body_plan on yz(-105.5 mm) { outline = rect(90 mm, 90 mm, corner: 6 mm) }
+  adapter = extrude(body_plan, 25 mm)
+  sketch waist_plan on yz(-80.5 mm) { outline = circle(d: 87 mm) }
+  waist = extrude(waist_plan, 71 mm)
+  sketch flange_plan on yz(-9.5 mm) { outline = rect(90 mm, 90 mm, corner: 6 mm) }
+  flange = extrude(flange_plan, 9.5 mm)
+  sketch pilot_plan on flange.right { outline = circle(d: 80 mm) }
+  pilot = extrude(pilot_plan, 10 mm)
+  bolts = hole(flange.right, at: ring(center: [0, 0], d: 100 mm, count: 4, start: 45 deg), d: 6.5 mm, depth: 9.5 mm)
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame seats = spin(place(origin: [-9.5 mm, 35.355 mm, 35.355 mm], z: [-1, 0, 0], x: [0, 1, 0]), count: 4, about: x)
+}

@@ -1,0 +1,17 @@
+partdown 3
+part "Exit bracket" {
+  material "S235JR" (density: 7850 kg/m3, modulus: 210 GPa, yield: 235 MPa)
+  color "#7d8790"
+  made by machine
+  // Same angle bar. Its origin is on the board, under the rope, at the side facing the drum
+  sketch angle on yz(-50 mm) { profile = path([0, 0], line([-120 mm, 0]), line([-120 mm, 10 mm]), line([-23 mm, 10 mm]), arc([-10 mm, 23 mm], radius: 13 mm, way: ccw), line([-10 mm, 120 mm]), line([0, 120 mm])) }
+  bar = extrude(angle, 100 mm)
+  sketch bush_plan on xz { opening = circle(d: 24.1 mm, center: [0, 88 mm]) }
+  bush_hole = cut(bush_plan, depth: 20 mm, both: true)
+  bush_screws = hole(bar.front, at: [[-18 mm, 88 mm], [18 mm, 88 mm]], thread: "M4")
+  foot_bolts = hole(bar.near([0, -80 mm, 10 mm]), at: [[-32 mm, -55 mm], [32 mm, -55 mm]], d: 10.5 mm)
+  frame o = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame bush = place(origin: [0, -10 mm, 88 mm], z: [0, -1, 0], x: [1, 0, 0])
+  frame out = place(origin: [0, 0, 0], z: [0, -1, 0], x: [1, 0, 0])
+  frame seats = axis(foot_bolts, at: bar.near([0, -80 mm, 10 mm]))
+}

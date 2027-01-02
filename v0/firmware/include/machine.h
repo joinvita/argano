@@ -113,7 +113,7 @@ public:
     if (core.active()) {
       if (core.homing || wasHoming) {
         // Find zero: the core asks for a speed. The drive's torque-mode speed limit holds it, with torque capped to Find zero's pull.
-        reel = std::fabs(out.velTurns) * kinetiq::PI2 * config::DRUM_RADIUS_M;
+        reel = std::fabs(out.velTurns) * kinetiq::PI2 * config::LARGEST_RADIUS_M;
         torque = out.velocity ? -core.limits.payoutSign * core.driveTorqueLimit() : 0;
       }
       else {
@@ -192,7 +192,7 @@ private:
   }
   void setLevel(float kg) { auto p = core.profile; p.targetLb = std::min(std::min(kg, capKg) * config::KG_TO_LB, core.forceLimitLb()); core.adjust(p); }
   // The weight the motor can hold for as long as you like, with 10% to spare.
-  static float lastingKg() { return config::MOTOR_RATED_NM * config::GEAR_RATIO / config::DRUM_RADIUS_M / 9.80665f * .9f; }
+  static float lastingKg() { return config::MOTOR_RATED_NM * config::GEAR_RATIO / config::LARGEST_RADIUS_M / 9.80665f * .9f; }
   bool needsRest(float kg, const kinetiq::Profile& profile) const {
     const float peak = kg * profile.peakFactor();
     return std::min(peak, core.forceLimitLb() / config::KG_TO_LB) > lastingKg() && heat > config::HEAT_START;
@@ -229,8 +229,8 @@ private:
                                 std::min(core.thermalLb, core.forceLb) - 12.5f * config::KG_TO_LB * dt);
     }
   }
-  float ropeMps() const { return core.feedback.turnsPerSecond * kinetiq::PI2 * config::DRUM_RADIUS_M * core.limits.payoutSign; }
-  float ropeM() const { return (core.feedback.turns - core.zeroTurns) * kinetiq::PI2 * config::DRUM_RADIUS_M * core.limits.payoutSign; }
+  float ropeMps() const { return core.feedback.turnsPerSecond * core.turnM() * core.limits.payoutSign; }
+  float ropeM() const { return core.ropeOutM(core.turnsOut()); }
   bool followsRange() const { using M = kinetiq::Mode; const M m = core.profile.mode; return m == M::Chain || m == M::Band || m == M::ReverseChain || m == M::Custom || m == M::Mountain; }
   void endOfSet(uint32_t ms, float dt) {
     if (!elapsedMs) sportStart = ms;

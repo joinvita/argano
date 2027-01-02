@@ -1,0 +1,15 @@
+partdown 3
+part "Exit bush" {
+  material "POM" (density: 1410 kg/m3, modulus: 2.8 GPa, yield: 62 MPa)
+  color "#f2f2ee"
+  made by turn
+  // Flange outside, so the stop ball pushes it against the steel. z runs out toward the user
+  sketch half on xz { profile = path([12 mm, 6 mm], line([24 mm, 6 mm]), line([24 mm, 0]), line([12 mm, 0]), line([12 mm, -10 mm]), line([11 mm, -10 mm]), arc([6 mm, -5 mm], radius: 5 mm, way: cw), line([6 mm, 0]), arc([12 mm, 6 mm], radius: 6 mm, way: cw)) }
+  body = revolve(half, axis: y)
+  sketch screw_plan on xy { screws = repeat(circle(d: 4.5 mm), at: [[-18 mm, 0], [18 mm, 0]]) }
+  screw_holes = cut(screw_plan, depth: 20 mm, both: true)
+  frame axis = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame ball = place(origin: [0, 0, 16 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame screws_a = place(origin: [-18 mm, 0, 6 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame screws_b = place(origin: [18 mm, 0, 6 mm], z: [0, 0, 1], x: [1, 0, 0])
+}
