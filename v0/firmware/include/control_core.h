@@ -87,6 +87,12 @@ inline float multiplier(Mode mode,float x,bool returning,float percent) {
     default:return 1;
   }
 }
+// Rig only. Discount one outer turn for winding error, retain four inner
+// wraps and leave 150 mm beyond the trip. Verify these allowances physically.
+constexpr bool rigTravelFits(double inner, double outer, double turns, double travel) {
+  return turns >= 1 && turns <= 11 &&
+    travel + .150 <= 6.283185307179586 * (8*inner + (turns-1)*outer);
+}
 struct Limits {
   bool commissioned=false;
   bool homingEnabled=false;
@@ -133,7 +139,7 @@ struct Limits {
       minVoltage,maxVoltage,maxMotorC,maxFetC,rampLbPerSecond,testingMaxForceLb,forceCalibrationScale};
     for (float v:values) if (!std::isfinite(v)||v<=0) return false;
     if(outerRadiusM!=0||outerTurns!=0){
-      if(!std::isfinite(outerRadiusM)||!std::isfinite(outerTurns)||outerRadiusM<=radiusM||outerRadiusM>1.3f*radiusM||outerTurns<1||outerTurns>40)return false;
+      if(!std::isfinite(outerRadiusM)||!std::isfinite(outerTurns)||outerRadiusM<=radiusM||outerRadiusM>1.3f*radiusM||!rigTravelFits(radiusM,outerRadiusM,outerTurns,maxTravelM))return false;
     }
     return commissioned && (payoutSign==1||payoutSign==-1) && radiusM<.2f &&
       maxForceLb<=MAX_LB && maxTravelM<=3.1f && minVoltage<maxVoltage && maxVoltage<=410 && /* CHANGED: was <58 (battery); mains servo DC bus */

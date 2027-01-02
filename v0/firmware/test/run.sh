@@ -6,9 +6,9 @@ out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
 ${CXX:-g++} -std=c++17 -O1 -Wall -Wextra -DCOMMISSIONING_STAGE=4 -DPAYOUT_SIGN=1 -Iinclude -I../display/include test/test_machine.cpp -o "$out/t"
 "$out/t"
 # The 5 kg test rig's two-layer drum
-${CXX:-g++} -std=c++17 -O1 -Wall -Wextra -Wno-unused-function -DCOMMISSIONING_STAGE=1 -DSECOND_LAYER_TURNS=9.5 -DPAYOUT_SIGN=1 -Iinclude -I../display/include test/test_machine.cpp -o "$out/layers"
+${CXX:-g++} -std=c++17 -O1 -Wall -Wextra -Wno-unused-function -DCOMMISSIONING_STAGE=1 -DSECOND_LAYER_TURNS=9.5 -DROPE_TRAVEL_MM=2100 -DPAYOUT_SIGN=1 -Iinclude -I../display/include test/test_machine.cpp -o "$out/layers"
 "$out/layers"
-for bad in "-DCOMMISSIONING_STAGE=2 -DSECOND_LAYER_TURNS=9.5" "-DSECOND_LAYER_TURNS=12"; do
+for bad in "-DCOMMISSIONING_STAGE=2 -DSECOND_LAYER_TURNS=9.5 -DROPE_TRAVEL_MM=2100" "-DSECOND_LAYER_TURNS=1" "-DSECOND_LAYER_TURNS=9.5" "-DSECOND_LAYER_TURNS=8 -DROPE_TRAVEL_MM=2100" "-DSECOND_LAYER_TURNS=12"; do
   echo '#include "machine_config.h"' > "$out/layers.cpp"
   if ${CXX:-g++} -std=c++17 -Iinclude $bad -fsyntax-only "$out/layers.cpp" 2>/dev/null; then echo "Unsafe rig setting accepted: $bad"; exit 1; fi
 done

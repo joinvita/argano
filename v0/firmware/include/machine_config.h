@@ -31,6 +31,8 @@ constexpr float DRUM_RADIUS_M  = 0.0215f;  // bottom of the groove (20 mm) + hal
 constexpr float SECOND_RADIUS_M = 0.0240f; // the second layer, lying in the valleys of a first one wound at 3.3 mm pitch
 constexpr float LARGEST_RADIUS_M = SECOND_LAYER_TURNS > 0 ? SECOND_RADIUS_M : DRUM_RADIUS_M;
 constexpr float MAX_TRAVEL_M   = ROPE_TRAVEL_MM / 1000.f;
+static_assert(SECOND_LAYER_TURNS == 0 || kinetiq::rigTravelFits(DRUM_RADIUS_M, SECOND_RADIUS_M, SECOND_LAYER_TURNS, MAX_TRAVEL_M),
+              "Rig travel exceeds rope capacity with retained wraps and overrun. Reduce ROPE_TRAVEL_MM.");
 // A6M80-1000H2A1-M17 (drive manual, motor data table)
 constexpr float MOTOR_RATED_NM = 3.18f;
 constexpr int32_t COUNTS_PER_REV = 10000;  // C00.02 factory value; read back at boot

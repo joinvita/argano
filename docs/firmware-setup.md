@@ -21,7 +21,7 @@ A new build is **locked**: the firmware will not run a set. Follow [commissionin
 | `COMMISSIONING_STAGE` | `platformio.ini` | 0 locked, 1 = 5 kg, 2 = 20 kg, 3 = 45 kg, 4 = 100 kg |
 | `PAYOUT_SIGN` | `platformio.ini` | Which way the motor counts when the rope goes out. You find it in stage 0 |
 | `ROPE_TRAVEL_MM` | `platformio.ini` build flag, default 2350 | Trip threshold in mm, 800–2350. Example `-DROPE_TRAVEL_MM=1800`. Verify wraps and overrun before use |
-| `SECOND_LAYER_TURNS` | `platformio.ini` build flag, default 0 | Only for the [5 kg test rig](../v0/test-rig/): turns in the second rope layer with the rope home. Refuses to build above stage 1 |
+| `SECOND_LAYER_TURNS` | `platformio.ini` build flag, default 0 | Only for the [5 kg test rig](../v0/test-rig/): turns in the second rope layer with the rope home. Refuses to build above stage 1 or beyond the rig rope budget. Pair 9.5 turns with `-DROPE_TRAVEL_MM=2100` or less |
 | `GEAR_RATIO`, `DRUM_RADIUS_M` | `include/machine_config.h` | Change these if you change the gearbox or drum |
 | `BRAKE_WATTS`, `BRAKE_OHMS` | `include/machine_config.h` | Your external brake resistor |
 | `MOTOR_TEMP_FITTED` | `include/machine_config.h` | Set it to `false` if the drive shows no believable motor temperature |

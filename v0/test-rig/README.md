@@ -4,7 +4,7 @@
 
 The machine's real motor, gearbox, electronics and firmware on a plywood board, held to 5 kg. It answers three questions before you pay for the machined frame:
 
-1. **Does the start of a rep feel like a weight or like a flywheel?** The motor and gearbox feel like about 12 kg of moving mass on the first rope layer and 10 kg on the second (calculated).
+1. **Does the start of a rep feel like a weight or like a flywheel?** The motor and gearbox feel like about 12.6 kg of moving mass on the first rope layer and 10 kg on the second (calculated).
 2. **Does the rope wind neatly in two layers without a guide, and how close can the exit be?** If it works close to the exit, the sliding drum, bronze nut, nut bracket and long shaft can go.
 3. **Do stopping, letting go and the emergency stop behave as they do in the simulated tests?**
 
@@ -49,7 +49,9 @@ Everything together: [test_rig_assembly.step](test_rig_assembly.step). The sourc
 7. Thread the rope through the bush and the stop ball. Tie a stopper knot tight behind the ball, on your side, so the ball sits in the bush with those 9.5 turns wound. Fit the carabiner and handle.
 8. Clamp the board to a heavy bench with both clamps, one near each bracket. Push and pull on the exit bracket: nothing may move.
 
-At 2.35 m of payout about 5 turns stay on the drum. With 9 outer turns it is 4.7, with 8 only 3.5. Samson advises at least 4 wraps, and 8 for its slickest rope, so the knot matters here too. If you move the exit, tie the ball again so the same number of turns stays wound.
+Use **2.10 m or less** for the 9.5-turn example. The rig build rejects travel beyond the nominal length of eight usable inner turns plus the outer turns minus one, less 150 mm for overrun. That leaves four of the twelve inner turns on the drum and discounts one outer turn for winding error. Run `python3 tools/rig.py` for ceilings by turn count. At 9.5 turns the calculated ceiling is 2212 mm.
+
+These are provisional allowances. Measure actual payout, worst overrun and retained wraps with power isolated. Shorten travel further for compression, greater winding error, longer stopping distance or more required wraps. Provide an independent travel restraint. The software trip cannot stop a person pulling farther. Samson advises at least 4 wraps, and 8 for its slickest rope, so the knot matters here too. If you move the exit, tie the ball again so the same number of turns stays wound.
 
 ## Test 1: winding, by hand, no motor
 
@@ -77,10 +79,10 @@ Good winding at 5 kg does not prove 100 kg. A heavier pull presses the outer rop
 Fit the motor and the guard. Wire it as in [WIRING](../WIRING.md), with one emergency stop on the board and one in your helper's hand. Earth the gearbox bracket. In `v0/firmware/platformio.ini`:
 
 ```ini
-build_flags = -std=gnu++17 -Wall -DCOMMISSIONING_STAGE=0 -DPAYOUT_SIGN=0 -DSECOND_LAYER_TURNS=9.5
+build_flags = -std=gnu++17 -Wall -DCOMMISSIONING_STAGE=0 -DPAYOUT_SIGN=0 -DSECOND_LAYER_TURNS=9.5 -DROPE_TRAVEL_MM=2100
 ```
 
-Work through stages 0 and 1 of [COMMISSIONING](../COMMISSIONING.md), and change the first two flags only when it says so. **Stop after stage 1.** Use your own count for `SECOND_LAYER_TURNS`. The firmware then reads the right rope length and corrects the motor for each layer. Without it the second layer would pull about 10% too little. A count that is one turn wrong gives the wrong pull only during that turn.
+Work through stages 0 and 1 of [COMMISSIONING](../COMMISSIONING.md), and change the first two flags only when it says so. **Stop after stage 1.** Use your own count for `SECOND_LAYER_TURNS`. The firmware then reads the right rope length and corrects the motor for each layer. Without it the second layer would pull about 10% too little. A turn-count error also shifts estimated travel after the crossover.
 
 Use an exit distance that wound neatly in test 1. Stand beside the rope, never in line with it. Keep fingers, hair and sleeves away from the drum slot and the exit.
 
@@ -103,6 +105,14 @@ Use an exit distance that wound neatly in test 1. Stand beside the rope, never i
 | Gearbox bracket, motor at its full peak (264 kg at the rope, far above the 5 kg setting) | 107 MPa in S235, 2.2 times below yield, in a simulation |
 | Exit bracket, 50 kg jerk both outward and sideways | 42 MPa, 5.6 times below yield, in a simulation |
 | Gearbox shaft at the motor's peak | 2,590 N against the maker's 2,985 N radial limit |
-| Firmware with two layers, simulated drive | 4.4 to 5.3 kg while moving over both layers at a 5 kg setting; rope length within 8 mm |
+| Firmware with two layers, simulated drive | 4.5 to 5.3 kg while moving over both layers at a 5 kg setting; rope length within 8 mm |
 
 Not checked: the knot, the ball, the bush's wear, the plywood and clamps, vibration, and how the rope really lies. `python3 tools/rig.py` prints the rope numbers.
+
+## Offline drivetrain comparison
+
+Run `python3 tools/drivetrain.py --ratios 1 3 5 10 --relief 0.25`. Change `--rotor`, `--gearbox` (input-referred), `--drum` in kg m², `--handle` in kg and `--torque` in N m to compare motors. The equivalent mass is handle mass plus [(rotor inertia + gearbox inertia) × ratio² + drum inertia] / radius². The rotor value is inferred from the previous 12.1 kg estimate. Gearbox inertia defaults to zero because it is unknown. The drum estimate uses the aluminium blank and bore, ignoring the groove and keyway. The handle is assumed to weigh 250 g.
+
+The force simulation balances a 5 kg load, adds a half-sine pulse of 30 N for 400 ms and measures coast over the next two seconds. It compares equal effort, not equal starting speed. Each row assumes a fixed layer, unlimited travel and no speed or drive limits. Rated pull is ideal static gearing only. The virtual column models ideal outward acceleration relief bounded by the load. It ignores sensor delay and stability and exists only in this offline Python tool.
+
+The separate firmware simulator uses a rounded mass estimate for the rig, tests a force pulse and coasting, and runs repeated trips with half-turn and full-turn errors, including a 0.5 mm reduction in outer radius. Those are synthetic cases. The controller's release calibration remains unchanged.

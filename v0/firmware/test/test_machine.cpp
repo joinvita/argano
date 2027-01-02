@@ -15,8 +15,6 @@ static int failed = 0;
 constexpr double R = config::DRUM_RADIUS_M, G = config::GEAR_RATIO;
 // The simulated drum, written apart from the firmware's own formulas: the radius steps where the second layer ends.
 constexpr double R2 = config::SECOND_RADIUS_M, LAYER2 = SECOND_LAYER_TURNS, LAYER2_M = LAYER2 * 2 * M_PI * R2;
-static double radiusOut(double x) { return x < LAYER2_M ? R2 : R; }
-static double turnsOut(double x) { return x < LAYER2_M ? x / (2 * M_PI * R2) : LAYER2 + (x - LAYER2_M) / (2 * M_PI * R); }
 struct Sim : Hal {
   uint32_t us = 0; std::map<uint16_t, uint16_t> reg; std::deque<std::pair<uint32_t, uint8_t>> line;
   uint32_t replyDelayUs = 0;
@@ -55,7 +53,16 @@ struct Sim : Hal {
     if (a == 0x0341 && corruptTorqueReplies) { --corruptTorqueReplies; r.back() ^= 1; }
     uint32_t t = us + 695 + 1000 + replyDelayUs; for (uint8_t b : r) { t += 87; line.push_back({t, b}); }
   }
-  double radius() const { return LAYER2 > 0 ? radiusOut(x) : R; }
+  // Actual winding can differ from the calibration supplied to Machine.
+  double outerTurns = LAYER2, compression = 0;
+  double outerR() const { return R2-compression; }
+  double boundary() const { return outerTurns*2*M_PI*outerR(); }
+  double radius() const { return x < boundary() ? outerR() : R; }
+  double turnsOut(double pos) const {
+    return pos < boundary() ? pos/(2*M_PI*outerR()) : outerTurns+(pos-boundary())/(2*M_PI*R);
+  }
+  // Rounded tools/drivetrain.py rig estimate. The handle does not rotate.
+  double mass() const { return .25 + 12.32*R*R/(radius()*radius()); }
   double pullN() const { return -sign * torqueNow / 1000 * config::MOTOR_RATED_NM * G / radius(); }   // + = reeling in
   void physics(double dt) {
     double t = on() ? int16_t(reg[0x0341]) : 0;
@@ -69,9 +76,12 @@ struct Sim : Hal {
     else {
       double f = hand - pullN();
       if (fabs(v) < .002 && fabs(f) < friction) { v = 0; f = 0; } else f -= (v > 0 || (v == 0 && f > 0) ? 1 : -1) * friction;
-      const double nv = v + f / 12.5 * dt; v = (v * nv < 0) ? 0 : nv;
+      const double nv = v + f / mass() * dt; v = (v * nv < 0) ? 0 : nv;
     }
-    x += v * dt; if (x <= exitAt) { x = exitAt; if (v < 0) { hit = std::max(hit, -v); v = 0; } }
+    const double before = mass();
+    x += v * dt;
+    if (!held && before != mass()) v *= std::sqrt(before/mass()); // conserve kinetic energy across the step
+    if (x <= exitAt) { x = exitAt; if (v < 0) { hit = std::max(hit, -v); v = 0; } }
   }
 };
 struct Rig {
@@ -604,6 +614,48 @@ static void repsAfterWalkingOut() {
   go(1.1); go(1.0); go(1.1); go(.95); go(1.1); go(.6); CHECK(c.reps == 6);     // small bounces at the top are not reps
 }
 // Built with -DSECOND_LAYER_TURNS for the 5 kg rig.
+static void handForce() {
+  Rig r; r.ready(5);
+  r.s.held=false; r.s.hand=5*9.80665+25; r.run(.15);
+  CHECK(r.s.v>.1 && r.s.v<.5 && r.s.x>.5);
+  const double speed=r.s.v, pos=r.s.x;
+  r.s.hand=5*9.80665; r.run(.1);
+  CHECK(r.s.x>pos && r.s.v>0 && r.s.v<speed && !r.m.core.fault);
+}
+static void windingErrors() {
+  auto l=config::limits(); l.outerTurns=1; CHECK(!l.valid());
+  l=config::limits(); l.maxTravelM=2.35f; CHECK(!l.valid());
+  CHECK(kinetiq::rigTravelFits(R,R2,9.5,2.21));
+  CHECK(!kinetiq::rigTravelFits(R,R2,9.5,2.22));
+  Sim model(1); model.x=0; CHECK(fabs(model.mass()-10.14)<.02);
+  model.x=2; CHECK(fabs(model.mass()-12.57)<.001);
+  for (int sign : {1,-1}) {
+    l=config::limits(); l.payoutSign=sign;
+    Rig r(sign,l); r.zero(); r.start(5); r.run(.5);
+    for (double offset : {-1.,.5,-.5,1.,0.}) {
+      // Rewind differently each cycle, changing geometry only at home.
+      r.s.outerTurns=LAYER2+offset;
+      r.s.compression=offset<=0 ? .0005 : 0;
+      const double crossover = (r.s.boundary()+LAYER2_M)/2;
+      const Sim nominal(sign);
+      if (offset<0) CHECK(r.s.turnsOut(crossover)>nominal.turnsOut(crossover));
+      if (offset>0) CHECK(r.s.turnsOut(crossover)<nominal.turnsOut(crossover));
+      if (r.s.compression) CHECK(r.s.turnsOut(.5)>.5/(2*M_PI*R2));
+      double error=0,peak=0;
+      for (double speed : {.25,-.25}) {
+        r.hold(speed);
+        for (int i=0;i<760;i++) {
+          r.run(.01);
+          error=std::max(error,fabs(r.s.x-r.m.core.positionM));
+          peak=std::max(peak,double(kgOf(r.s.pullN())));
+        }
+      }
+      CHECK(r.m.core.active() && !r.m.core.fault);
+      CHECK(error<.065 && peak<5.9 && peak>4);
+      CHECK(r.s.x<.005);
+    }
+  }
+}
 static void twoLayers() {
   auto l = config::limits(); CHECK(l.valid()); l.outerRadiusM = .03f; CHECK(!l.valid()); l.outerRadiusM = 0; CHECK(!l.valid());
   for (int sign : {1,-1}) {
@@ -623,7 +675,7 @@ static void twoLayers() {
   }
 }
 int main() {
-  if (LAYER2 > 0) { printf("twoLayers\n"); boot(); findZero(); twoLayers(); printf(failed ? "%d CHECKS FAILED\n" : "all passed\n", failed); return failed != 0; }
+  if (LAYER2 > 0) { printf("twoLayers\n"); boot(); findZero(); twoLayers(); windingErrors(); handForce(); printf(failed ? "%d CHECKS FAILED\n" : "all passed\n", failed); return failed != 0; }
 #define RUN(f) printf("%s\n", #f); f()
   RUN(historyEvents); RUN(travelReserve); RUN(restartProtection); RUN(variableThermalLimit); RUN(boot); RUN(stuckEnable); RUN(lockedBuild); RUN(needsZero); RUN(findZero); RUN(rightWeight); RUN(reps); RUN(repTargetEndsSet); RUN(slamHomeEndsSet); RUN(letGo); RUN(stopEases); RUN(faultEases);
   RUN(boardHangs); RUN(busLost); RUN(emergencyStop); RUN(driveFault); RUN(phoneLost); RUN(heavierNeedsPull); RUN(rowing); RUN(otherDirection); RUN(busRate);
@@ -632,7 +684,7 @@ int main() {
   RUN(missingMotorTemperature); RUN(moderateOverload); RUN(delayedRelease);
   RUN(hundredKilosLasts); RUN(heavyStopEases); RUN(fiveHeavyReps);
   RUN(directionalModes); RUN(steadyHandSteadyLoad); RUN(sportModes); RUN(repThreshold);
-  RUN(customCurve); RUN(damper); RUN(newModeRelease); RUN(repAnalytics);
+  RUN(handForce); RUN(customCurve); RUN(damper); RUN(newModeRelease); RUN(repAnalytics);
   RUN(letGoArrivesSlowly); RUN(pullStaysNearExit); RUN(answersLast); RUN(setFromTheScreen); RUN(modesFollowYourRange); RUN(repsAfterWalkingOut);
   if (failed) printf("\n%d CHECKS FAILED\n", failed); else printf("\nall passed\n");
   return failed != 0;
